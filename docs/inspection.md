@@ -1,17 +1,14 @@
 # pccc-service-inspection – bảng dữ liệu và API (bản 1.1)
 
-Task **T?-??** · Người làm: [điền tên] · Checklist 1.1: **#8** (thiết kế CSDL)
-Phạm vi: **UC05** Tự kiểm tra của cơ sở và **UC06** Kiểm tra của Công an – mẫu checklist, phiếu tự kiểm tra, kế hoạch, cuộc kiểm tra, đoàn kiểm tra, kết quả từng hạng mục, biên bản.
-
-> Các mục đánh dấu **(xác nhận)** là suy ra từ mẫu auth và ERD đã thiết kế, cần đối chiếu lại với `docker-compose.yml`, `db/init/` và Swagger trước khi nộp.
+Task **T4-08** · Người làm: Lê Văn Long (TV4) · Checklist 1.1: **#8** (thiết kế CSDL)
+Phạm vi: **UC05** Quản lý hoạt động tự kiểm tra của cơ sở · **UC06** Quản lý hoạt động kiểm tra của cơ quan Công an.
 
 | | |
 |---|---|
-| Cổng service | 3004 **(xác nhận)** (qua gateway: `http://localhost:8088/api/v1/...`) |
-| CSDL | `pccc_inspection`, PostgreSQL 16 (cổng máy 5436 **(xác nhận)**) |
-| Khởi tạo CSDL | `db/init/01_schema.sql` → `02_seed.sql` (bản 1.1: migration `NNN_*.sql`, `09_demo.sql`) |
-| Vai trò với service khác | Kiểm tra chữ ký JWT bằng `JWT_SECRET` dùng chung, không gọi auth mỗi request; gọi `incident-gis` (HTTP nội bộ + token SERVICE) để gửi cảnh báo và chuyển phát hiện sang vi phạm |
-| Tham chiếu service khác | Chỉ lưu ID (`facility_id`, `facility_type_id`, `unit_id`, `*_user_id`), không có khóa ngoại vật lý |
+| Cổng service | 3004 (qua gateway: `http://localhost:8088/api/v1/...`) |
+| CSDL | `pccc_inspection`, PostgreSQL 16 (cổng máy 5436) |
+| Khởi tạo CSDL | `db/init/01_schema.sql` → `02_seed.sql` (bản 1.1 thêm `05_runtime.sql`, `09_demo.sql`) |
+| Liên kết service khác | `facility_id` trỏ sang facility; `unit_id`, `user_id`, `approved_by`... sang auth: **chỉ lưu ID, không khóa ngoại**. Tồn tại phát hiện khi kiểm tra được ghi bên incident-gis (`findings.source_id`) |
 
 ## 1. Cách chạy thử
 
@@ -19,111 +16,96 @@ Phạm vi: **UC05** Tự kiểm tra của cơ sở và **UC06** Kiểm tra của
 cd firesafe-boilerplate
 cp .env.example .env
 docker compose up -d --build
-# đăng nhập bằng tài khoản cán bộ (INSPECTOR) trong 09_demo.sql
-curl -X POST localhost:8088/api/v1/auth/login -H 'Content-Type: application/json' \
-     -d '{"username":"<tai-khoan-demo>","password":"<mat-khau>"}'
-# danh sách phiếu tự kiểm tra (thay <TOKEN> bằng accessToken vừa nhận)
-curl "localhost:8088/api/v1/self-inspections?page=1&limit=10" -H 'Authorization: Bearer <TOKEN>'
-# xem bảng
 docker compose exec inspection-db psql -U postgres -d pccc_inspection -c '\dt'
+docker compose exec inspection-db psql -U postgres -d pccc_inspection -c 'SELECT code, name, inspection_kind FROM inspection_templates'
 ```
 
-Thử luồng đầy đủ (qua Swagger `http://localhost:8088/docs/` hoặc Postman):
-
-1. Chủ cơ sở: tạo phiếu tự kiểm tra → ghi kết quả → **gửi**.
-2. Cán bộ: **tiếp nhận** phiếu.
-3. Cán bộ: tạo kế hoạch → thêm cơ sở → **duyệt** (Manager) → tạo cuộc kiểm tra → phân công đoàn → **bắt đầu** → ghi kết quả → **hoàn thành** → lập biên bản → **ký** → **gửi**.
-
-Thử phạm vi dữ liệu: đăng nhập bằng chủ cơ sở rồi gọi phiếu của cơ sở khác → **404/403**.
+Mã khung tuần 4 mới có **CSDL**, chưa có API của inspection (API làm ở tuần 5–7). Muốn thử API bản 1.1 thì chạy bản FULL.
 
 ## 2. Bảng dữ liệu (10 bảng)
 
-Cột chung của mọi bảng: `id` (UUID, khóa chính), `created_at`, `updated_at`, `created_by`, `deleted_at` (xóa mềm).
+Thiết kế dùng **1 bảng cha `inspections`** chung cho cả tự kiểm tra và kiểm tra của Công an; kết quả từng mục lưu ở `inspection_result_items` gắn vào bảng cha. Bảng con `self_inspections` / `official_inspections` giữ phần riêng của từng loại.
 
-| Bảng | Ý nghĩa | Cột chính | Khóa / liên kết | Ràng buộc |
+### Mẫu phiếu và kết quả (dùng chung)
+
+| Bảng | Ý nghĩa | Cột chính | Khóa / liên kết | Giá trị cho phép |
 |---|---|---|---|---|
-| `inspection_templates` | Mẫu / checklist kiểm tra | `code` (duy nhất), `name`, `inspection_kind`, `facility_type_id`, `version`, `is_active` | `facility_type_id` → facility (chỉ ID) | `inspection_kind`: TỰ_KIỂM_TRA, CÔNG_AN_KIỂM_TRA |
-| `inspection_template_items` | Hạng mục của mẫu | `template_id`, `order_no`, `content`, `group_name`, `legal_basis`, `is_critical`, `answer_type` | `template_id` → `inspection_templates` (xóa theo) | `answer_type`: ĐẠT/KHÔNG ĐẠT, số, văn bản; (`template_id`, `order_no`) duy nhất |
-| `inspections` | Bảng cha: thông tin chung mọi lần kiểm tra | `inspection_kind`, `facility_id`, `inspection_date`, `overall_result`, `status` | `facility_id` → facility (chỉ ID) | `inspection_kind`: SELF, OFFICIAL |
-| `self_inspections` | Phiếu tự kiểm tra của cơ sở (UC05) | `code` (duy nhất), `inspection_id`, `template_id`, `inspector_user_id`, `period`, `note`, `submitted_at` | `inspection_id` → `inspections` (duy nhất, 1–1); `template_id` → `inspection_templates` | trạng thái: NHÁP, ĐÃ_GỬI, ĐÃ_TIẾP_NHẬN; kết quả: ĐẠT, KHÔNG_ĐẠT, ĐẠT_CÓ_ĐIỀU_KIỆN |
-| `inspection_plans` | Kế hoạch kiểm tra của Công an | `code` (duy nhất), `name`, `year`, `quarter`, `unit_id`, `approved_by`, `approved_at` | `unit_id`, `approved_by` → auth (chỉ ID) | trạng thái: NHÁP, ĐÃ_DUYỆT, ĐANG_THỰC_HIỆN, HOÀN_THÀNH; `quarter` 1–4 |
-| `inspection_plan_facilities` | Cơ sở nằm trong kế hoạch | `plan_id`, `facility_id`, `scheduled_date`, `status` | `plan_id` → `inspection_plans` (xóa theo) | trạng thái: CHƯA_THỰC_HIỆN, ĐÃ_PHÂN_CÔNG, ĐÃ_KIỂM_TRA, HỦY; không trùng (`plan_id`, `facility_id`) |
-| `official_inspections` | Cuộc kiểm tra của Công an (UC06) | `code` (duy nhất), `inspection_id`, `plan_id` (có thể rỗng), `inspection_type`, `decision_no`, `decision_date`, `scheduled_date`, `start_time`, `end_time`, `lead_inspector_id`, `management_unit_id`, `overall_result` | `inspection_id` → `inspections` (duy nhất, 1–1); `plan_id` → `inspection_plans` | `inspection_type`: ĐỊNH_KỲ, ĐỘT_XUẤT, THEO_KẾ_HOẠCH, SAU_SỰ_CỐ; trạng thái: LẬP_KẾ_HOẠCH, ĐANG_KIỂM_TRA, HOÀN_THÀNH, HỦY; `end_time` ≥ `start_time` |
-| `inspection_team_members` | Thành viên đoàn kiểm tra | `official_inspection_id`, `user_id`, `role` | `official_inspection_id` → `official_inspections` (xóa theo) | `role`: TRƯỞNG_ĐOÀN, THÀNH_VIÊN, THƯ_KÝ; không trùng (cuộc, người) |
-| `inspection_result_items` | Kết quả từng hạng mục (dùng chung cho tự kiểm tra và kiểm tra Công an) | `inspection_id`, `template_item_id`, `result`, `finding`, `recommendation`, `evidence_file_ids` | `inspection_id` → `inspections`; `template_item_id` → `inspection_template_items` | `result`: ĐẠT, KHÔNG_ĐẠT, KHÔNG_ÁP_DỤNG; không trùng (`inspection_id`, `template_item_id`) |
-| `inspection_reports` | Biên bản kiểm tra | `official_inspection_id`, `report_no` (duy nhất), `report_date`, `content`, `conclusion`, `facility_representative`, `signed_file_id` | `official_inspection_id` → `official_inspections`; `signed_file_id` → file upload | trạng thái: NHÁP, ĐÃ_KÝ, ĐÃ_GỬI |
+| `inspection_templates` | Mẫu phiếu kiểm tra | `code` (duy nhất), `name`, `inspection_kind`, `facility_type_id` (trống = mọi loại hình), `version`, `is_active` | | `inspection_kind`: SELF_INSPECTION, OFFICIAL_INSPECTION |
+| `inspection_template_items` | Mục (tiêu chí) trong phiếu | `order_no`, `content`, `group_name`, `legal_basis`, `is_critical` (trọng yếu), `answer_type` | → `inspection_templates`; không trùng (phiếu, số thứ tự) | `answer_type`: ĐẠT_KHÔNG_ĐẠT, SỐ, VĂN_BẢN |
+| `inspections` | Bảng cha của mọi lần kiểm tra | `inspection_kind`, `facility_id`, `inspection_date`, `overall_result` | | `overall_result`: ĐẠT, KHÔNG_ĐẠT, ĐẠT_CÓ_KIẾN_NGHỊ · `status`: NHÁP, ĐANG_THỰC_HIỆN, HOÀN_THÀNH, HỦY |
+| `inspection_result_items` | Kết quả từng mục | `result`, `finding`, `recommendation`, `evidence_urls` | → `inspections`, → `inspection_template_items`; không trùng (lần kiểm tra, mục) | `result`: ĐẠT, KHÔNG_ĐẠT, KHÔNG_ÁP_DỤNG |
+
+### UC05 – Tự kiểm tra
+
+| Bảng | Ý nghĩa | Cột chính | Khóa / liên kết | Giá trị cho phép |
+|---|---|---|---|---|
+| `self_inspections` | Phiếu tự kiểm tra của cơ sở | `code` (duy nhất), `facility_id`, `template_id`, `inspection_date`, `inspector_user_id`, `period` (vd 2026-Q4), `overall_result`, `note`, `submitted_at` | → `inspections` (1–1), → `inspection_templates` | `status`: NHÁP, ĐÃ_NỘP, ĐÃ_TIẾP_NHẬN |
+
+### UC06 – Kiểm tra của cơ quan Công an
+
+| Bảng | Ý nghĩa | Cột chính | Khóa / liên kết | Giá trị cho phép |
+|---|---|---|---|---|
+| `inspection_plans` | Kế hoạch kiểm tra | `code` (duy nhất), `name`, `year`, `quarter` (1–4), `unit_id`, `approved_by`, `approved_at` | | `status`: NHÁP, CHỜ_DUYỆT, ĐÃ_DUYỆT, HỦY |
+| `inspection_plan_facilities` | Cơ sở trong kế hoạch | `facility_id`, `scheduled_date` | → `inspection_plans`; không trùng (kế hoạch, cơ sở) | `status`: CHƯA_KIỂM_TRA, ĐÃ_KIỂM_TRA, HOÃN |
+| `official_inspections` | Cuộc kiểm tra | `code` (duy nhất), `facility_id`, `plan_id` (trống = đột xuất), `inspection_type`, `decision_no`, `decision_date`, `scheduled_date`, `start_time`, `end_time`, `lead_inspector_id`, `management_unit_id`, `overall_result` | → `inspections` (1–1), → `inspection_plans` | `inspection_type`: ĐỊNH_KỲ, ĐỘT_XUẤT · `status`: CHỜ_KIỂM_TRA, ĐANG_KIỂM_TRA, HOÀN_THÀNH, HỦY |
+| `inspection_team_members` | Thành viên đoàn | `user_id`, `role` | → `official_inspections`; không trùng | `role`: TRƯỞNG_ĐOÀN, THÀNH_VIÊN, THƯ_KÝ |
+| `inspection_reports` | Biên bản kiểm tra | `report_no` (duy nhất), `report_date`, `content`, `conclusion`, `facility_representative`, `signed_file_url` | → `official_inspections` | `status`: NHÁP, ĐÃ_KÝ |
+
+Bản 1.1 thêm bảng `audit_logs` (nhật ký thao tác).
 
 ```
-inspection_templates 1───n inspection_template_items
-inspection_templates 1───n self_inspections
-inspections 1───1 self_inspections
-inspections 1───1 official_inspections
-inspections 1───n inspection_result_items n───1 inspection_template_items
+inspection_templates 1───n inspection_template_items 1───n inspection_result_items n───1 inspections
+inspections 1───1 self_inspections            inspections 1───1 official_inspections
 inspection_plans 1───n inspection_plan_facilities
-inspection_plans 1───n official_inspections   (plan_id có thể rỗng)
-official_inspections 1───n inspection_team_members
-official_inspections 1───n inspection_reports
+inspection_plans 1───n official_inspections 1───n inspection_team_members
+                                            1───n inspection_reports
 ```
 
-Ghi chú thiết kế:
+### Dữ liệu có sẵn (`02_seed.sql`)
 
-- Bảng cha `inspections` giúp `inspection_result_items` chỉ tham chiếu một bảng cha. `facility_id`, `inspection_date`, `overall_result`, `status` chỉ để ở bảng cha, không lặp ở bảng con.
-- Bằng chứng và file biên bản đi qua `POST /files`, lưu bằng `file_id` (không lưu URL). `evidence_file_ids` có thể tách thành bảng liên kết nếu cần ràng buộc.
-- Quyền liên quan đã có trong `02_seed.sql` của auth: `checklist:*`, `self_inspection:*`, `inspection:*`, `finding:*` và `inspection:approve`.
+- **2 mẫu phiếu**: `TKT_CO_BAN` – phiếu tự kiểm tra định kỳ của cơ sở (10 mục: quản lý, lực lượng, phương tiện, thoát nạn, điện, chất cháy) và `KT_CO_QUAN` – phiếu kiểm tra của cơ quan Công an (13 mục, có căn cứ pháp lý). Một số mục đánh dấu **trọng yếu**.
 
-### Dữ liệu có sẵn (`02_seed.sql`, `09_demo.sql`) **(xác nhận)**
+## 3. API (`/api/v1`, cần token)
 
-| Dữ liệu | Nội dung |
-|---|---|
-| Mẫu kiểm tra | ít nhất 1 mẫu TỰ_KIỂM_TRA và 1 mẫu CÔNG_AN_KIỂM_TRA, kèm hạng mục |
-| Demo | phiếu tự kiểm tra, kế hoạch, cuộc kiểm tra, biên bản ở các trạng thái khác nhau |
+Mã khung tuần 4 **chưa có route** cho inspection. Dưới đây là API của bản 1.1, kèm task sẽ làm lại.
 
-## 3. API (`/api/v1`)
+### Mẫu phiếu và UC05
 
-### Có sẵn trong mã khung (CRUD sinh từ CSDL, cho cả 10 bảng)
-
-| Method | Đường dẫn | Quyền | Ghi chú |
-|---|---|---|---|
-| GET, POST | `/inspection-templates` | checklist:read / write | lọc: `inspection_kind`, `facility_type_id`, `is_active` |
-| GET, PUT, DELETE | `/inspection-templates/:id` | checklist | |
-| CRUD | `/inspection-template-items` | checklist | lọc: `template_id`, `is_critical` |
-| CRUD | `/self-inspections` | self_inspection | lọc: `facility_id`, `status`, `period`; chủ cơ sở chỉ thấy cơ sở của mình |
-| CRUD | `/inspection-plans` | inspection | lọc: `year`, `quarter`, `unit_id`, `status` |
-| CRUD | `/inspection-plan-facilities` | inspection | lọc: `plan_id`, `facility_id`, `status` |
-| CRUD | `/official-inspections` | inspection | lọc: `facility_id`, `plan_id`, `inspection_type`, `status` |
-| CRUD | `/inspection-team-members` | inspection | lọc: `official_inspection_id`, `user_id` |
-| CRUD | `/inspection-result-items` | finding | lọc: `inspection_id`, `result` |
-| CRUD | `/inspection-reports` | inspection | lọc: `official_inspection_id`, `status` |
-| GET | `/<bảng>/:id/history` | như đọc | lịch sử thay đổi |
-| POST | `/<bảng>/:id/restore` | như ghi | khôi phục bản xóa mềm |
-| GET | `/<bảng>?format=csv` | như đọc | xuất theo bộ lọc, tối đa 10.000 dòng |
-
-Mọi API danh sách hỗ trợ `?page=&limit=`, `?q=`, `?<cột>_from/_to`, `?sort=a,-b`. Phản hồi `{ data, meta }` hoặc `{ error }`; lỗi 400, 401, 403, 404, 409, 423.
-
-### Nghiệp vụ – chuyển trạng thái (đề xuất, cần đối chiếu Swagger)
-
-| Method | Đường dẫn | Việc | Quyền | Task |
+| Method | Đường dẫn | Quyền | Việc | Task |
 |---|---|---|---|---|
-| POST | `/self-inspections/:id/submit` | NHÁP → ĐÃ_GỬI, ghi `submitted_at`; khóa sửa kết quả | self_inspection:write | T?-?? |
-| POST | `/self-inspections/:id/receive` | ĐÃ_GỬI → ĐÃ_TIẾP_NHẬN | inspection:write | T?-?? |
-| POST | `/inspection-plans/:id/approve` | NHÁP → ĐÃ_DUYỆT, ghi `approved_by`, `approved_at` | inspection:approve | T?-?? |
-| POST | `/inspection-plans/:id/start`, `/complete` | ĐÃ_DUYỆT → ĐANG_THỰC_HIỆN → HOÀN_THÀNH | inspection:write | T?-?? |
-| POST | `/official-inspections/:id/start` | LẬP_KẾ_HOẠCH → ĐANG_KIỂM_TRA, ghi `start_time` | inspection:write | T?-?? |
-| POST | `/official-inspections/:id/complete` | → HOÀN_THÀNH, ghi `end_time`, cập nhật dòng kế hoạch thành ĐÃ_KIỂM_TRA | inspection:write | T?-?? |
-| POST | `/official-inspections/:id/cancel` | → HỦY, bắt buộc có lý do | inspection:approve | T?-?? |
-| PUT | `/inspections/:id/result-items` | ghi hàng loạt kết quả hạng mục trong một transaction | finding:write | T?-?? |
-| POST | `/inspection-reports/:id/sign` | NHÁP → ĐÃ_KÝ (cần `signed_file_id`) | inspection:write | T?-?? |
-| POST | `/inspection-reports/:id/send` | ĐÃ_KÝ → ĐÃ_GỬI | inspection:write | T?-?? |
-| — | tác vụ định kỳ mỗi 60 phút | báo lịch kiểm tra sắp tới, phiếu tự kiểm tra tới kỳ mà chưa gửi, theo `alert_rules` | hệ thống | T?-?? |
-| — | gọi `incident-gis` (HTTP nội bộ, token SERVICE) | gửi cảnh báo; chuyển hạng mục KHÔNG_ĐẠT thành tồn tại/kiến nghị/vi phạm | hệ thống | T?-?? |
+| CRUD | `/templates`, `/templates/:id/items` | checklist | mẫu phiếu và các mục | T5-11 |
+| GET | `/self-inspections`, `/self-inspections/:id` | self_inspection:read | danh sách, chi tiết phiếu kèm kết quả | T5-11 |
+| POST | `/self-inspections` | self_inspection:write | tạo phiếu (NHÁP) theo mẫu loại SELF_INSPECTION | T5-11 |
+| PUT | `/self-inspections/:id` | self_inspection:write | sửa ngày, kỳ, ghi chú (chỉ khi NHÁP) | T5-11 |
+| PUT | `/self-inspections/:id/results` | self_inspection:write | đánh từng mục đạt / không đạt / không áp dụng | T5-11 |
+| POST | `/self-inspections/:id/submit` | self_inspection:write | nộp: **tự tính kết quả chung**, NHÁP → ĐÃ_NỘP, khóa sửa | T6-10 |
+| POST | `/self-inspections/:id/receive` | inspection:write | Công an tiếp nhận: ĐÃ_NỘP → ĐÃ_TIẾP_NHẬN | T6-10 |
 
-Quy tắc kiểm tra dữ liệu: chỉ sửa kết quả khi phiếu còn NHÁP (hoặc cuộc kiểm tra còn ĐANG_KIỂM_TRA); không chuyển trạng thái nhảy bước (trả 409); cơ sở ngoài `scopes` của người dùng trả 404/403.
+**Cách tính kết quả chung:** còn mục chưa trả lời → báo lỗi; có mục **trọng yếu** không đạt → KHÔNG_ĐẠT; có mục thường không đạt → ĐẠT_CÓ_KIẾN_NGHỊ; còn lại → ĐẠT.
+
+### UC06
+
+| Method | Đường dẫn | Quyền | Việc | Task |
+|---|---|---|---|---|
+| CRUD | `/plans`, `/plans/:id/facilities` | inspection | kế hoạch và danh sách cơ sở trong kế hoạch | T6-10 |
+| POST | `/plans/:id/submit` | inspection:write | trình duyệt: NHÁP → CHỜ_DUYỆT | T6-10 |
+| POST | `/plans/:id/approve` | inspection:approve | lãnh đạo duyệt: → ĐÃ_DUYỆT | T6-10 |
+| POST | `/plans/:id/cancel` | inspection:approve | hủy (khi NHÁP hoặc CHỜ_DUYỆT) | T6-10 |
+| POST | `/official-inspections` | inspection:write | tạo cuộc kiểm tra; có kế hoạch thì kế hoạch phải ĐÃ_DUYỆT và có cơ sở đó | T6-11 |
+| POST | `/official-inspections/:id/start` | inspection:write | CHỜ_KIỂM_TRA → ĐANG_KIỂM_TRA, ghi giờ bắt đầu | T6-11 |
+| PUT | `/official-inspections/:id/results` | inspection:write | ghi kết quả từng mục (chỉ khi đang kiểm tra) | T6-11 |
+| POST | `/official-inspections/:id/complete` | inspection:write | kết thúc → HOÀN_THÀNH, tự tính kết quả, cơ sở trong kế hoạch → ĐÃ_KIỂM_TRA | T6-11 |
+| CRUD | `/official-inspections/:id/members` | inspection | thành viên đoàn | T6-11 |
+| CRUD | `/official-inspections/:id/reports` | inspection | biên bản | T6-11 |
+| POST | `/inspection-reports/:id/sign` | inspection:write | ký biên bản: NHÁP → ĐÃ_KÝ | T6-11 |
+| — | tác vụ mỗi 60 phút | | cuộc kiểm tra sắp tới trong 7 ngày → nhắc lịch (cảnh báo KIEM_TRA_TOI_HAN) | T6-19 |
+
+Mọi lần đổi trạng thái chỉ đi được từ trạng thái đúng (vd chỉ duyệt được kế hoạch CHỜ_DUYỆT); sai thì trả **409**.
 
 ## 4. Nhận xét khi đọc code
 
-- Các bước duyệt, nộp, ký **chưa ghi nhật ký** (checklist #39); cần bổ sung ghi `audit_logs` cho các API chuyển trạng thái.
-- Xuất **PDF biên bản chưa làm** (checklist #25), hiện chỉ có CSV cho danh sách.
-- Chưa có email/SMS (#45); cảnh báo chỉ gửi trong ứng dụng.
-- Cần chốt cách chia bảng cha `inspections` với hai bảng con, tránh lặp cột (xem mục Câu hỏi trong `dac-ta-inspection.md`).
-- Bảng kiểm tra cần chặn hai cuộc kiểm tra cùng mở trên một cơ sở nếu Mentor yêu cầu.
+- Phiếu tự kiểm tra đã có **Không áp dụng**, nhưng chưa bắt buộc ghi chú + thời hạn khắc phục khi mục không đạt, chưa bắt buộc minh chứng, nộp xong chưa báo cho Manager → T5-19.
+- Chưa có: **phân công cán bộ**, cán bộ xác nhận nhận nhiệm vụ, gửi thông báo lịch cho các bên → T6-19.
+- Biên bản đang nhập tay; đặc tả yêu cầu **tự sinh dự thảo** từ kết quả, cơ sở ký hoặc **từ chối ký kèm lý do**, gửi bản sao → T7-13.
+- Kiểm tra xong, mục không đạt chưa tự tạo **tồn tại** bên incident-gis (UC07).
 - Chi tiết luồng và câu hỏi: `docs/dac-ta-inspection.md`.
