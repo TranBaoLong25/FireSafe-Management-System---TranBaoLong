@@ -1,7 +1,7 @@
 # Đặc tả nghiệp vụ – hoạt động kiểm tra PCCC (UC05, UC06)
 
 Task **T4-09** · Người làm: Lê Văn Long (TV4) · Checklist 1.1: **#63**
-Đọc kèm: `docs/inspection.md`. Phần **[Lệch]** là chỗ code bản 1.1 khác đặc tả Confluence, cần chốt với Mentor.
+Đọc kèm: `docs/inspection.md`. Phần **[Lệch]** trong bảng kế hoạch 1.1 khác đặc tả Confluence, cần chốt với Mentor.
 
 ## Vai trò
 
@@ -24,9 +24,9 @@ Task **T4-09** · Người làm: Lê Văn Long (TV4) · Checklist 1.1: **#63**
 6. **Gửi** → hệ thống tự tính kết quả chung (mục trọng yếu không đạt → Không đạt; mục thường không đạt → Đạt có kiến nghị; còn lại → Đạt), **khóa sửa**, **báo cho Manager**.
 7. Cán bộ **tiếp nhận** phiếu đã gửi.
 
-**Trạng thái (code 1.1):** NHÁP → ĐÃ_NỘP → ĐÃ_TIẾP_NHẬN.
+**Trạng thái (bảng kế hoạch 1.1):** NHÁP → ĐÃ_NỘP → ĐÃ_TIẾP_NHẬN.
 
-**[Lệch]** Code 1.1 chưa bắt buộc ghi chú + thời hạn khi không đạt, chưa bắt buộc minh chứng, gửi xong chưa báo Manager.
+**[Lệch]** Trong bảng kế hoạch 1.1 chưa bắt buộc ghi chú + thời hạn khi không đạt, chưa bắt buộc minh chứng, gửi xong chưa báo Manager.
 
 ## UC06 – Kiểm tra của cơ quan Công an
 
@@ -43,22 +43,9 @@ Task **T4-09** · Người làm: Lê Văn Long (TV4) · Checklist 1.1: **#63**
 9. Tiêu chí không đạt → chuyển sang **tồn tại, kiến nghị** (UC07).
 10. **Tra cứu lịch sử kiểm tra** của một cơ sở.
 
-**Trạng thái (code 1.1)**
+**Trạng thái (bảng kế hoạch 1.1)**
 - Kế hoạch: NHÁP → CHỜ_DUYỆT → ĐÃ_DUYỆT; HỦY.
 - Cuộc kiểm tra: CHỜ_KIỂM_TRA → ĐANG_KIỂM_TRA → HOÀN_THÀNH; HỦY.
 - Biên bản: NHÁP → ĐÃ_KÝ.
 
-**[Lệch]** Code 1.1 chưa có xác nhận nhận nhiệm vụ, thông báo lịch, đối chiếu phiếu tự kiểm tra, biên bản tự sinh, ký 2 bên / từ chối ký, gửi bản sao.
-
-## Câu hỏi cho Mentor
-
-1. Mẫu phiếu tự kiểm tra có **khác nhau theo loại hình** cơ sở không, hay dùng 1 mẫu chung? Nội dung tiêu chí lấy theo biểu mẫu nào của ngành?
-2. Cơ sở phải tự kiểm tra **bao lâu một lần** (tháng / quý / năm)? Quá kỳ chưa nộp có cảnh báo không?
-3. Phiếu đã gửi mà phát hiện sai thì **mở lại** thế nào – cán bộ trả về hay cơ sở tạo phiếu mới?
-4. Cán bộ tiếp nhận phiếu có bước **duyệt / không duyệt** không, hay chỉ ghi nhận đã xem?
-5. Kế hoạch kiểm tra do **ai lập** (cán bộ hay đội trưởng) và **ai duyệt** (cấp nào)? Kế hoạch đã duyệt có được sửa danh sách cơ sở không?
-6. Kiểm tra **đột xuất** có cần quyết định / phê duyệt riêng không?
-7. Cán bộ **từ chối nhận nhiệm vụ** thì xử lý thế nào?
-8. **Đối chiếu với phiếu tự kiểm tra** là hiển thị song song để cán bộ xem, hay hệ thống tự so và đánh dấu chỗ khác nhau?
-9. Biên bản theo **mẫu cố định** nào? "Ký" trên hệ thống là xác nhận bằng tài khoản, hay tải lên bản giấy đã ký?
-10. Tiêu chí không đạt có **tự tạo tồn tại** bên UC07 không, hay cán bộ chọn mục nào thành tồn tại?
+**[Lệch]** Trong bảng kế hoạch 1.1 chưa có xác nhận nhận nhiệm vụ, thông báo lịch, đối chiếu phiếu tự kiểm tra, biên bản tự sinh, ký 2 bên / từ chối ký, gửi bản sao.

@@ -102,7 +102,7 @@ Mã khung tuần 4 **chưa có route** cho inspection. Dưới đây là API c�
 
 Mọi lần đổi trạng thái chỉ đi được từ trạng thái đúng (vd chỉ duyệt được kế hoạch CHỜ_DUYỆT); sai thì trả **409**.
 
-## 4. Nhận xét khi đọc code
+## 4. Nhận xét khi đọc bảng kế hoạch
 
 - Phiếu tự kiểm tra đã có **Không áp dụng**, nhưng chưa bắt buộc ghi chú + thời hạn khắc phục khi mục không đạt, chưa bắt buộc minh chứng, nộp xong chưa báo cho Manager → T5-19.
 - Chưa có: **phân công cán bộ**, cán bộ xác nhận nhận nhiệm vụ, gửi thông báo lịch cho các bên → T6-19.

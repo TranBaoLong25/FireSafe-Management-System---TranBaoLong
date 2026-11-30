@@ -83,7 +83,7 @@ Mã khung tuần 4 **chưa có route** cho facility. Dưới đây là API của
 
 Chủ cơ sở (FACILITY_OWNER) chỉ thấy cơ sở, hồ sơ, tài liệu, file của mình (T6-05).
 
-## 4. Nhận xét khi đọc code
+## 4. Nhận xét khi đọc bảng kế hoạch 
 
 - Cơ sở có tọa độ thì tự gửi sang incident-gis để vẽ lên bản đồ (lớp FACILITY).
 - `completeness_percent` và `status` của hồ sơ đang **nhập tay**; đặc tả yêu cầu tự tính theo loại tài liệu bắt buộc → T6-17.

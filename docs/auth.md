@@ -93,7 +93,7 @@ users 1───n refresh_tokens · audit_logs · password_resets
 | GET | `/internal/recipients?roles=&facility_id=` | service khác hỏi ai nhận cảnh báo (gateway không mở ra ngoài) | T6-14 |
 | — | kiểm tra độ mạnh mật khẩu khi tạo người dùng | lỗi `WEAK_PASSWORD` | T5-03 |
 
-## 4. Nhận xét khi đọc code
+## 4. Nhận xét 
 
 - Số lần sai (5) và thời gian khóa (15 phút) đang **viết cứng** trong `auth.service.js`; đặc tả UC01.08 yêu cầu cấu hình được → T6-16.
 - Chưa có **danh mục dùng chung** (loại, mức độ sự cố, địa bàn...) theo UC01.06 → T5-16.

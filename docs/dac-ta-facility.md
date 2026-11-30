@@ -1,7 +1,7 @@
 # Đặc tả nghiệp vụ – cơ sở và hồ sơ PCCC (UC02, UC03)
 
 Task **T4-05** · Người làm: Huỳnh Trần Duy (TV2) · Checklist 1.1: **#63**
-Đọc kèm: `docs/facility.md`. Phần **[Lệch]** là chỗ code bản 1.1 khác đặc tả Confluence, cần chốt với Mentor.
+Đọc kèm: `docs/facility.md`. Phần **[Lệch]** là trong bảng kế hoạch 1.1 khác đặc tả Confluence, cần chốt với Mentor.
 
 ## Vai trò
 
@@ -30,7 +30,7 @@ Task **T4-05** · Người làm: Huỳnh Trần Duy (TV2) · Checklist 1.1: **#6
 - Xóa cơ sở / hồ sơ là **xóa mềm**, khôi phục được; xem được lịch sử ai sửa gì.
 - Loại hình đang có cơ sở dùng thì không xóa được.
 
-**[Lệch]** Code 1.1 tạo cơ sở trực tiếp, chưa có bước tiếp nhận; người đại diện chưa có trạng thái còn / hết hiệu lực; đổi trạng thái chưa ghi lý do.
+**[Lệch]** Trong bảng kế hoạch 1.1 tạo cơ sở trực tiếp, chưa có bước tiếp nhận; người đại diện chưa có trạng thái còn / hết hiệu lực; đổi trạng thái chưa ghi lý do.
 
 ## UC03 – Quản lý hồ sơ và tài liệu PCCC
 
@@ -43,20 +43,9 @@ Task **T4-05** · Người làm: Huỳnh Trần Duy (TV2) · Checklist 1.1: **#6
 5. **Tình trạng hồ sơ tự tính**: đủ hết loại tài liệu bắt buộc còn hiệu lực → đầy đủ; thiếu → chưa đầy đủ / cần bổ sung.
 6. Tài liệu có hạn: còn ≤ 30 ngày → **sắp hết hạn**, quá hạn → **hết hạn**, hệ thống **gửi cảnh báo** cho chủ cơ sở.
 
-**Trạng thái tài liệu (code 1.1):** HIỆU_LỰC → SẮP_HẾT_HẠN → HẾT_HẠN; THU_HỒI.
-**Trạng thái hồ sơ (code 1.1):** CHƯA_ĐẦY_ĐỦ, ĐẦY_ĐỦ, CẦN_BỔ_SUNG.
+**Trạng thái tài liệu (bảng kế hoạch 1.1):** HIỆU_LỰC → SẮP_HẾT_HẠN → HẾT_HẠN; THU_HỒI.
+**Trạng thái hồ sơ (bảng kế hoạch 1.1):** CHƯA_ĐẦY_ĐỦ, ĐẦY_ĐỦ, CẦN_BỔ_SUNG.
 
-**[Lệch]** Code 1.1 nhận PDF, ảnh, Word, Excel nhưng **chưa nhận DWG**; tình trạng hồ sơ và % đầy đủ đang **nhập tay**.
+**[Lệch]** Trong bảng kế hoạch 1.1 nhận PDF, ảnh, Word, Excel nhưng **chưa nhận DWG**; tình trạng hồ sơ và % đầy đủ đang **nhập tay**.
 
-## Câu hỏi cho Mentor
-
-1. UC02.01 **tiếp nhận hồ sơ cơ sở** gồm những bước nào: ai nộp (chủ cơ sở hay cán bộ nhập), có bước duyệt / từ chối không?
-2. Cơ sở **ngừng hoạt động** thì dữ liệu cũ (hồ sơ, kiểm tra, vi phạm) xử lý ra sao – vẫn hiển thị hay ẩn?
-3. Mức nguy cơ của cơ sở lấy theo **loại hình** hay cán bộ được tự chỉnh? Danh mục loại hình có cần đầy đủ theo Phụ lục NĐ 105/2025 không?
-4. Một cơ sở có thể thuộc **nhiều tổ chức chủ quản** / nhiều chủ sở hữu cùng lúc không?
-5. Mã số thuế **trùng** thì chặn hẳn hay chỉ cảnh báo (cùng doanh nghiệp có nhiều cơ sở)?
-6. % đầy đủ của hồ sơ tính theo **số loại bắt buộc** hay có trọng số? Tài liệu hết hạn có tính là thiếu không?
-7. Ai được **xác nhận** tài liệu chủ cơ sở tải lên là hợp lệ (cán bộ duyệt từng tài liệu hay không cần duyệt)?
-8. File DWG có cần **xem trước** trên web không, hay chỉ tải về?
-9. Tài liệu **thu hồi** thì giữ lại hay cho xóa?
-10. Số ngày báo trước tài liệu sắp hết hạn: 30 ngày cho mọi loại tài liệu, hay mỗi loại một mốc?
+ 

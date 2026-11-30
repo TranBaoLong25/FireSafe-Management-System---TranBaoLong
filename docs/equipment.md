@@ -76,10 +76,10 @@ Cách tính ngày bảo dưỡng tiếp theo khi ghi một lần bảo dưỡng:
 
 Chủ cơ sở (FACILITY_OWNER) chỉ thấy thiết bị, bảo dưỡng, kiểm định, đánh giá của cơ sở mình.
 
-## 4. Nhận xét khi đọc code
+## 4. Nhận xét khi đọc bảng kế hoạch
 
 - Nguồn nước có tọa độ thì tự gửi sang incident-gis để vẽ lên bản đồ (lớp HYDRANT).
-- Trạng thái thiết bị trong code có 4 giá trị (HOẠT_ĐỘNG, HỎNG, ĐANG_BẢO_DƯỠNG, THANH_LÝ); đặc tả Confluence chỉ có 3: **Đang hoạt động / Hỏng / Cần thay thế** → T5-18.
+- Trạng thái thiết bị trong bảng kế hoạch 1.1 có 4 giá trị (HOẠT_ĐỘNG, HỎNG, ĐANG_BẢO_DƯỠNG, THANH_LÝ); đặc tả Confluence chỉ có 3: **Đang hoạt động / Hỏng / Cần thay thế** → T5-18.
 - Hạng mục chưa chia theo **6 nhóm** của đặc tả (phương tiện chữa cháy, báo cháy, chữa cháy, nguồn nước, lối thoát nạn, hệ thống điện) → T5-18.
 - Lần bảo dưỡng đang **sửa / xóa được**; đặc tả yêu cầu lịch sử bảo dưỡng không sửa, không xóa; chưa lưu lịch sử mỗi lần đổi tình trạng → T6-18.
 - Chi tiết luồng và câu hỏi: `docs/dac-ta-equipment.md`.

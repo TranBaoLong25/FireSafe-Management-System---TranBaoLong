@@ -1,7 +1,7 @@
 # Đặc tả nghiệp vụ – Quản trị hệ thống và người dùng (UC01)
 
 Task **T4-13** · Người làm: Huỳnh Thúy Hằng (TV1) · Checklist 1.1: **#63**
-Đọc kèm: `docs/auth.md` (bảng dữ liệu, API). Phần **[Lệch]** là chỗ code bản 1.1 khác đặc tả Confluence, cần chốt với Mentor.
+Đọc kèm: `docs/auth.md` (bảng dữ liệu, API). Phần **[Lệch]** là chỗ bảng kế hoạch 1.1 khác đặc tả Confluence, cần chốt với Mentor.
 
 ## Vai trò
 
@@ -30,7 +30,7 @@ Task **T4-13** · Người làm: Huỳnh Thúy Hằng (TV1) · Checklist 1.1: **
 - Tài khoản **đã có dữ liệu** thì chỉ khóa, không xóa.
 - Admin **không tự khóa** chính mình.
 
-**[Lệch]** Code đang cho xóa thật tài khoản; chưa chặn Admin tự khóa mình.
+**[Lệch]** Trong bảng kế hoạch 1.1 đang cho xóa thật tài khoản; chưa chặn Admin tự khóa mình.
 
 ## UC01.03 – Quản lý đơn vị
 
@@ -45,7 +45,7 @@ Task **T4-13** · Người làm: Huỳnh Thúy Hằng (TV1) · Checklist 1.1: **
 - Vô hiệu một vai trò đang gán cho người dùng → hệ thống cảnh báo trước.
 - Vai trò hệ thống (5 vai trò mặc định) không xóa được.
 
-**[Lệch]** Code chưa chặn Admin cuối cùng, chưa cảnh báo khi vô hiệu vai trò đang dùng; phạm vi theo địa bàn chưa dùng tới (chỉ có phạm vi cơ sở cho chủ cơ sở ở bản 1.1).
+**[Lệch]** Trong bảng kế hoạch 1.1 chưa chặn Admin cuối cùng, chưa cảnh báo khi vô hiệu vai trò đang dùng; phạm vi theo địa bàn chưa dùng tới (chỉ có phạm vi cơ sở cho chủ cơ sở ở bản 1.1).
 
 ## UC01.05 – Đổi mật khẩu, quên mật khẩu
 
@@ -69,19 +69,6 @@ Task **T4-13** · Người làm: Huỳnh Thúy Hằng (TV1) · Checklist 1.1: **
 
 - Admin cấu hình: số lần đăng nhập sai tối đa, thời gian khóa, thời gian hết phiên, ...
 
-**[Lệch]** Các giá trị này đang viết cứng trong code (5 lần, 15 phút, token 15 phút).
+**[Lệch]** Các giá trị này đang viết cứng trong bảng kế hoạch 1.1 (5 lần, 15 phút, token 15 phút).
 
-## Câu hỏi cho Mentor
-
-1. Danh mục dùng chung (UC01.06) gồm **những danh mục nào** cụ thể? Ai được thêm – chỉ Admin hay cả Manager?
-2. Địa bàn là **danh mục riêng** hay dùng luôn cây đơn vị (units) với mã tỉnh / huyện / xã?
-3. Cán bộ (Inspector, Manager) được giao **một hay nhiều địa bàn**? Đơn vị cấp trên có tự thấy dữ liệu của đơn vị cấp dưới không?
-4. Một người có được giữ **nhiều vai trò** cùng lúc không (vd vừa Inspector vừa Manager)?
-5. Chủ cơ sở **tự đăng ký** tài khoản được không, hay Admin / cán bộ tạo rồi cấp?
-6. Một chủ cơ sở quản lý **nhiều cơ sở** thì dùng 1 tài khoản hay nhiều?
-7. Quy định **độ mạnh mật khẩu** (độ dài, ký tự đặc biệt) và có bắt buộc đổi mật khẩu định kỳ không?
-8. Tài khoản khóa do sai mật khẩu: **tự mở** sau 15 phút hay phải Admin mở? Số lần và thời gian có cần cấu hình theo đơn vị không?
-9. Thời gian hết phiên bao lâu? Có cần **đăng nhập một thiết bị** tại một thời điểm không?
-10. Quên mật khẩu gửi qua **email**, hay cần cả SMS? Có SMTP của trường / đơn vị để dùng không?
-11. Nhật ký cần lưu **bao lâu**? Có cần xuất nhật ký ra file không?
-12. Vai trò, quyền có cho Admin **tạo mới** không, hay chỉ dùng 5 vai trò cố định?
+ 
