@@ -1,0 +1,67 @@
+# FireSafe – chạy: docker compose up -d --build   (cần file .env, chép từ .env.example)
+# Mỗi service 1 CSDL riêng (Database per Service). Mật khẩu lấy từ .env, không ghi vào đây.
+name: firesafe-g18
+
+x-db: &db
+  image: postgres:16
+  restart: unless-stopped
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U postgres"]
+    interval: 5s
+    timeout: 5s
+    retries: 10
+
+x-db-env: &db-env
+  POSTGRES_USER: postgres
+  POSTGRES_PASSWORD: ${DB_PASSWORD:?Thieu DB_PASSWORD trong file .env}
+
+services:
+  auth-db:
+    <<: *db
+    environment: { <<: *db-env, POSTGRES_DB: pccc_auth }
+    ports: ["5433:5432"]
+    volumes:
+      - auth-data:/var/lib/postgresql/data
+      - ./pccc-service-auth/db/init:/docker-entrypoint-initdb.d:ro   # tự chạy *.sql khi tạo CSDL lần đầu
+
+  facility-db:
+    <<: *db
+    environment: { <<: *db-env, POSTGRES_DB: pccc_facility }
+    ports: ["5434:5432"]
+    volumes:
+      - facility-data:/var/lib/postgresql/data
+      - ./pccc-service-facility/db/init:/docker-entrypoint-initdb.d:ro
+
+  equipment-db:
+    <<: *db
+    environment: { <<: *db-env, POSTGRES_DB: pccc_equipment }
+    ports: ["5435:5432"]
+    volumes:
+      - equipment-data:/var/lib/postgresql/data
+      - ./pccc-service-equipment/db/init:/docker-entrypoint-initdb.d:ro
+
+  inspection-db:
+    <<: *db
+    environment: { <<: *db-env, POSTGRES_DB: pccc_inspection }
+    ports: ["5436:5432"]
+    volumes:
+      - inspection-data:/var/lib/postgresql/data
+      - ./pccc-service-inspection/db/init:/docker-entrypoint-initdb.d:ro
+
+  incident-gis-db:
+    <<: *db
+    image: postgis/postgis:16-3.4   # có PostGIS để lưu tọa độ bản đồ
+    environment: { <<: *db-env, POSTGRES_DB: pccc_incident_gis }
+    ports: ["5437:5432"]
+    volumes:
+      - incident-gis-data:/var/lib/postgresql/data
+      - ./pccc-service-incident-gis/db/init:/docker-entrypoint-initdb.d:ro
+
+  # Service API: mỗi người thêm khối của service mình khi Dockerfile đã viết xong (mẫu: incident-gis)
+
+volumes:
+  auth-data:
+  facility-data:
+  equipment-data:
+  inspection-data:
+  incident-gis-data:
