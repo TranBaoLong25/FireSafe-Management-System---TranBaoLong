@@ -57,7 +57,16 @@ services:
       - incident-gis-data:/var/lib/postgresql/data
       - ./pccc-service-incident-gis/db/init:/docker-entrypoint-initdb.d:ro
 
-  # Service API: mỗi người thêm khối của service mình khi Dockerfile đã viết xong (mẫu: incident-gis)
+  # ---- Service API (mỗi người thêm khối của service mình khi Dockerfile đã viết xong, theo mẫu incident-gis) ----
+  incident-gis:
+    build: { context: ., dockerfile: pccc-service-incident-gis/Dockerfile }
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql+psycopg://postgres:${DB_PASSWORD}@incident-gis-db:5432/pccc_incident_gis
+      JWT_SECRET: ${JWT_SECRET:?Thieu JWT_SECRET trong file .env}
+    ports: ["3005:3005"]
+    depends_on:
+      incident-gis-db: { condition: service_healthy }
 
 volumes:
   auth-data:
