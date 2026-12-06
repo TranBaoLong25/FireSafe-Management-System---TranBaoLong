@@ -1,3 +1,38 @@
+# Python
 __pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Môi trường ảo
 .venv/
+venv/
+env/
+
+# Bí mật: chỉ commit .env.example
 .env
+.env.*
+!.env.example
+
+# Test và coverage
+.pytest_cache/
+.coverage
+htmlcov/
+report.xml
+
+# CSDL local và log
+*.db
+*.sqlite3
+instance/
+*.log
+
+# IDE và hệ điều hành
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Docker override local
+docker-compose.override.yml
