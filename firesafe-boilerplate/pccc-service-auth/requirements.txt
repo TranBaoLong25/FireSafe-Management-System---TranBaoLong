@@ -1,0 +1,2 @@
+# Thư viện chính đi kèm gói chung packages/firesafe_common; service auth cần thêm:
+bcrypt>=4.0

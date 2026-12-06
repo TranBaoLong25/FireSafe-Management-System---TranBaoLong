@@ -37,6 +37,7 @@ def client():
         crud_router(db, auth, path="/parents", table="parents", perm="item", create=ParentIn),
         crud_router(db, auth, path="/items", table="items", perm="item", create=ItemIn,
                     filterable=("status", "active", "parent_id"), order_by=("-qty", "code")),
+        crud_router(db, auth, path="/hidden-items", table="items", perm="item", create=ItemIn, hide=("qty",)),
         crud_router(db, auth, path="/parents/{parent_id}/items", table="items", perm="item", create=ItemIn,
                     scope=("parent_id",), only=("list", "create")),
     ]
@@ -146,3 +147,12 @@ def test_health_csdl_hong_503():
     c = TestClient(create_app(title="t", db=db, routers=[]))
     r = c.get("/health")
     assert r.status_code == 503 and r.json()["db"] == "down"
+
+
+def test_an_cot_khong_tra_ra(client):
+    r = client.post("/api/v1/hidden-items", json={"code": "H", "name": "h", "qty": 9}, headers=ADMIN)
+    assert r.status_code == 201 and "qty" not in r.json()["data"]
+    item_id = r.json()["data"]["id"]
+    assert "qty" not in client.get(f"/api/v1/hidden-items/{item_id}", headers=ADMIN).json()["data"]
+    assert "qty" not in client.get("/api/v1/hidden-items", headers=ADMIN).json()["data"][0]
+    assert "qty" not in client.put(f"/api/v1/hidden-items/{item_id}", json={"name": "x"}, headers=ADMIN).json()["data"]

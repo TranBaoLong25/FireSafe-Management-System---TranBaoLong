@@ -54,7 +54,8 @@ def crud_router(db: Database, auth: Auth, *, path: str, table: str, perm: str,
                 create: type[BaseModel], update_model: type[BaseModel] | None = None,
                 filterable: tuple[str, ...] = (), order_by: tuple[str, ...] = (),
                 scope: tuple[str, ...] = (), only: tuple[str, ...] = OPS,
-                after_create: Callable | None = None, tags: list[str] | None = None) -> APIRouter:
+                after_create: Callable | None = None, hide: tuple[str, ...] = (),
+                tags: list[str] | None = None) -> APIRouter:
     """Sinh 5 API thêm / xem / sửa / xóa cho 1 bảng.
 
     path       : "/violations", hoặc route lồng "/violations/{violation_id}/penalties"
@@ -63,6 +64,7 @@ def crud_router(db: Database, auth: Auth, *, path: str, table: str, perm: str,
     order_by   : thứ tự sắp xếp, "-" phía trước là giảm dần ("-created_at")
     scope      : tham số trên đường dẫn ép vào cột cùng tên (route lồng)
     after_create(conn, row): chạy trong cùng transaction sau khi thêm (vd đổi trạng thái bản ghi cha)
+    hide       : cột không bao giờ trả ra API (vd "password_hash")
     """
     r = APIRouter(tags=tags or [table])
     update_model = update_model or partial_model(create)
@@ -71,6 +73,9 @@ def crud_router(db: Database, auth: Auth, *, path: str, table: str, perm: str,
 
     def t():
         return db.table(table)
+
+    def out():
+        return [c for c in t().c if c.name not in hide]
 
     def id_col():
         return list(t().primary_key.columns)[0]
@@ -98,14 +103,14 @@ def crud_router(db: Database, auth: Auth, *, path: str, table: str, perm: str,
             conds = [tbl.c[k] == coerce(tbl.c[k], v, bad) for k, v in request.query_params.items() if k in filterable]
             conds += [tbl.c[k] == v for k, v in scoped(request).items()]
             total = c.execute(select(func.count()).select_from(tbl).where(*conds)).scalar_one()
-            rows = c.execute(select(tbl).where(*conds).order_by(*order())
+            rows = c.execute(select(*out()).where(*conds).order_by(*order())
                              .limit(limit).offset((page - 1) * limit)).mappings().all()
             return {"data": [dict(x) for x in rows], "meta": {"page": page, "limit": limit, "total": total}}
 
     if "get" in only:
         @r.get(item, name=f"{table}_get", summary=f"Xem 1 {table}")
         def get_(request: Request, item_id: str, c=Depends(db.conn), _=Depends(can_read)):
-            row = c.execute(select(t()).where(*by_id(request, item_id))).mappings().first()
+            row = c.execute(select(*out()).where(*by_id(request, item_id))).mappings().first()
             if row is None:
                 raise AppError.not_found()
             return {"data": dict(row)}
@@ -114,7 +119,7 @@ def crud_router(db: Database, auth: Auth, *, path: str, table: str, perm: str,
         @r.post(path, status_code=201, name=f"{table}_create", summary=f"Thêm {table}")
         def create_(request: Request, body: create, c=Depends(db.conn), _=Depends(can_write)):
             data = {**body.model_dump(exclude_unset=True), **scoped(request)}
-            row = dict(c.execute(insert(t()).values(**data).returning(*t().c)).mappings().one())
+            row = dict(c.execute(insert(t()).values(**data).returning(*out())).mappings().one())
             if after_create:
                 after_create(c, row)
             return {"data": row}
@@ -126,7 +131,7 @@ def crud_router(db: Database, auth: Auth, *, path: str, table: str, perm: str,
             if not data:
                 raise AppError.bad_request("Không có dữ liệu để cập nhật")
             row = c.execute(update(t()).where(*by_id(request, item_id)).values(**data)
-                            .returning(*t().c)).mappings().first()
+                            .returning(*out())).mappings().first()
             if row is None:
                 raise AppError.not_found()
             return {"data": dict(row)}
