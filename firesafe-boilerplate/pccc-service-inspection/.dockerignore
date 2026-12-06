@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Môi trường ảo và bí mật
+.venv/
+venv/
+env/
+.env
+.env.*
+!.env.example
+
+# Git và IDE
+.git/
+.gitignore
+.idea/
+.vscode/
+
+# Docker và tài liệu không cần trong image
+Dockerfile
+.dockerignore
+docker-compose*.yml
+docs/
+tests/
+*.md
