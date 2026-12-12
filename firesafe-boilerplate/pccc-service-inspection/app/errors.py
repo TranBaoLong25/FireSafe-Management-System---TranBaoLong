@@ -50,6 +50,11 @@ class ConflictError(ServiceError):
     code = "CONFLICT"
 
 
+class InvalidTransitionError(ConflictError):
+    """Đi sai thứ tự trạng thái (vd duyệt kế hoạch chưa được trình)."""
+    code = "INVALID_TRANSITION"
+
+
 class LockedError(ConflictError):
     """Phiếu đã gửi nên bị khóa, không được sửa/xóa."""
     code = "INSPECTION_LOCKED"

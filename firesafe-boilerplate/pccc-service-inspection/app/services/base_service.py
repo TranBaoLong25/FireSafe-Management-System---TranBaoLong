@@ -5,11 +5,18 @@ Service lo phần còn lại: khóa ngoại có tồn tại không, quy tắc ng
 phân trang/lọc/tìm/sắp xếp, và chuyển lỗi CSDL thành ConflictError.
 Service trả về dict; lỗi ném ra ServiceError để lớp router chuyển thành HTTP.
 """
+from datetime import datetime, timezone
+
 from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.errors import ConflictError, NotFoundError, ValidationError
+
+
+def utcnow():
+    """Thời điểm hiện tại, UTC, không múi giờ (khớp cách lưu trong CSDL)."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 def to_dict(obj):

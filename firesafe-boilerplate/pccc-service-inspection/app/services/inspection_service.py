@@ -18,7 +18,12 @@ def apply_parent_filters(query, filters: dict):
 
 
 class InspectionService(BaseService):
-    """CRUD bảng cha `inspections`."""
+    """CRUD bảng cha `inspections`.
+
+    Trạng thái của bản ghi cha chỉ đổi qua API nghiệp vụ:
+    - SELF:     submit, receive
+    - OFFICIAL: lập cuộc kiểm tra (-> PLANNED), start, complete, cancel
+    """
     model = Inspection
     filter_fields = ("inspection_kind", "facility_id", "status", "overall_result")
     range_fields = ("inspection_date",)
@@ -26,8 +31,23 @@ class InspectionService(BaseService):
 
     @classmethod
     def validate(cls, db, merged, instance=None):
-        """Phiếu tự kiểm tra: trạng thái chỉ đổi qua API submit; đã gửi thì khóa."""
-        if merged.get("inspection_kind") != "SELF":
+        kind = merged.get("inspection_kind")
+
+        if kind == "OFFICIAL":
+            if instance is None:
+                if merged.get("status", "DRAFT") != "DRAFT":
+                    raise ValidationError(
+                        "Dữ liệu không hợp lệ",
+                        {"status": "Cuộc kiểm tra mới tạo phải ở trạng thái DRAFT"},
+                    )
+            elif merged.get("status") != instance.status:
+                raise ValidationError(
+                    "Dữ liệu không hợp lệ",
+                    {"status": "Không đổi trạng thái trực tiếp, hãy dùng API start, complete hoặc cancel"},
+                )
+            return
+
+        if kind != "SELF":
             return
         if instance is None:
             if merged.get("status", "DRAFT") != "DRAFT":
@@ -47,3 +67,5 @@ class InspectionService(BaseService):
     def before_delete(cls, db, obj):
         if obj.inspection_kind == "SELF" and obj.status != "DRAFT":
             raise LockedError("Phiếu đã gửi, không được xóa")
+        if obj.inspection_kind == "OFFICIAL" and obj.status in ("IN_PROGRESS", "COMPLETED"):
+            raise LockedError("Cuộc kiểm tra đã bắt đầu, không được xóa")

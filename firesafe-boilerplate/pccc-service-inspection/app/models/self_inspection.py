@@ -29,7 +29,9 @@ class SelfInspection(Base):
 
     period = Column(String(100), nullable=True)
     note = Column(Text, nullable=True)
-    submitted_at = Column(DateTime, nullable=True)
+    submitted_at = Column(DateTime, nullable=True)   # do API submit ghi
+    received_by = Column(Integer, nullable=True)     # cán bộ tiếp nhận, do API receive ghi
+    received_at = Column(DateTime, nullable=True)
 
     created_at = Column(DateTime, server_default=func.now(), nullable=False)
     updated_at = Column(

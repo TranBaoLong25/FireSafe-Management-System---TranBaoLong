@@ -13,7 +13,9 @@ OverallResult = Literal["PASS", "FAIL", "CONDITIONAL_PASS"]
 InspectionStatus = Literal[
     "DRAFT", "SUBMITTED", "RECEIVED", "PLANNED", "IN_PROGRESS", "COMPLETED", "CANCELLED"
 ]
-PlanStatus = Literal["DRAFT", "APPROVED", "IN_PROGRESS", "COMPLETED"]
+PlanStatus = Literal[
+    "DRAFT", "PENDING_APPROVAL", "APPROVED", "IN_PROGRESS", "COMPLETED", "CANCELLED"
+]
 PlanFacilityStatus = Literal["NOT_STARTED", "ASSIGNED", "INSPECTED", "CANCELLED"]
 OfficialType = Literal["PERIODIC", "UNEXPECTED", "PLANNED", "AFTER_INCIDENT"]
 TeamRole = Literal["LEADER", "MEMBER", "SECRETARY"]

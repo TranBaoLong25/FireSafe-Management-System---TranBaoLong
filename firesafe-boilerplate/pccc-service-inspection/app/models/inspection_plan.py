@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, DateTime, Enum, CheckConstraint, func
+from sqlalchemy import Column, Integer, String, Text, DateTime, Enum, CheckConstraint, func
 from sqlalchemy.orm import relationship
 
 from app.database import Base
@@ -24,11 +24,16 @@ class InspectionPlan(Base):
 
     # tham chiếu pccc-service-auth
     unit_id = Column(Integer, nullable=False, index=True)
-    approved_by = Column(Integer, nullable=True)
+    approved_by = Column(Integer, nullable=True)   # do API approve ghi
     approved_at = Column(DateTime, nullable=True)
+    submitted_at = Column(DateTime, nullable=True)  # do API submit (trình) ghi
+    cancel_reason = Column(Text, nullable=True)
+    cancelled_by = Column(Integer, nullable=True)
+    cancelled_at = Column(DateTime, nullable=True)
 
     status = Column(
-        Enum('DRAFT', 'APPROVED', 'IN_PROGRESS', 'COMPLETED', name='inspection_plan_statuses'),
+        Enum('DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED',
+             name='inspection_plan_statuses'),
         default='DRAFT',
         nullable=False
     )

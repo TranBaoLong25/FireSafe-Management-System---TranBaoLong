@@ -19,5 +19,7 @@ SelfInspectionUpdate = partial(SelfInspectionCreate, "SelfInspectionUpdate", exc
 class SelfInspectionOut(SelfInspectionCreate):
     model_config = {"extra": "ignore"}
     submitted_at: Optional[datetime] = None  # chỉ đặt bởi API submit
+    received_by: Optional[int] = None        # chỉ đặt bởi API receive
+    received_at: Optional[datetime] = None
     created_at: datetime
     updated_at: datetime

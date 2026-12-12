@@ -1,4 +1,4 @@
-"""Gửi thông báo sang người nhận (vd Manager).
+"""Gửi thông báo sang người nhận theo vai trò (vd Manager, chủ cơ sở).
 
 Mặc định chỉ ghi log. Khi chốt xong API thông báo của pccc-service-incident-gis
 (HTTP nội bộ + token SERVICE), viết một lớp có phương thức
@@ -9,7 +9,16 @@ import logging
 
 log = logging.getLogger(__name__)
 
-SELF_INSPECTION_SUBMITTED = "SELF_INSPECTION_SUBMITTED"
+# Luồng tự kiểm tra
+SELF_INSPECTION_SUBMITTED = "SELF_INSPECTION_SUBMITTED"   # -> MANAGER
+SELF_INSPECTION_RECEIVED = "SELF_INSPECTION_RECEIVED"     # -> FACILITY_OWNER
+# Luồng kế hoạch
+PLAN_SUBMITTED = "PLAN_SUBMITTED"                         # -> MANAGER
+PLAN_APPROVED = "PLAN_APPROVED"                           # -> INSPECTOR
+PLAN_CANCELLED = "PLAN_CANCELLED"                         # -> INSPECTOR
+# Luồng kiểm tra của Công an
+INSPECTION_COMPLETED = "INSPECTION_COMPLETED"             # -> MANAGER
+REPORT_SENT = "REPORT_SENT"                               # -> FACILITY_OWNER
 
 
 class LoggingNotifier:
@@ -29,8 +38,12 @@ def get_notifier():
     return _notifier
 
 
-def notify_managers(event, payload):
+def notify_roles(event, roles, payload):
     try:
-        _notifier.notify(event, ["MANAGER"], payload)
+        _notifier.notify(event, list(roles), payload)
     except Exception:  # noqa: BLE001 - không để lỗi thông báo làm hỏng nghiệp vụ
         log.exception("Gửi thông báo thất bại: event=%s", event)
+
+
+def notify_managers(event, payload):
+    notify_roles(event, ["MANAGER"], payload)

@@ -25,7 +25,9 @@ class InspectionReport(Base):
     content = Column(Text, nullable=True)
     conclusion = Column(Text, nullable=True)
     facility_representative = Column(String(255), nullable=True)
-    signed_file_url = Column(String(500), nullable=True)
+    signed_file_url = Column(String(500), nullable=True)  # do API sign ghi
+    signed_by = Column(Integer, nullable=True)
+    signed_at = Column(DateTime, nullable=True)
 
     status = Column(
         Enum('DRAFT', 'SIGNED', 'SENT', name='inspection_report_statuses'),

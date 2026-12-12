@@ -7,6 +7,8 @@ from .base_service import BaseService
 class InspectionResultItemService(BaseService):
     """CRUD kết quả từng tiêu chí.
 
+    Cuộc kiểm tra của Công an: chỉ tạo, sửa, xóa kết quả khi cuộc kiểm tra đang IN_PROGRESS.
+
     Quy tắc cho phiếu TỰ KIỂM TRA:
     - Tiêu chí KHÔNG ĐẠT (FAIL): bắt buộc `finding` (ghi chú) và `remediation_deadline`.
     - Tiêu chí có `require_evidence`: bắt buộc `evidence_urls` không rỗng
@@ -25,6 +27,8 @@ class InspectionResultItemService(BaseService):
 
         if is_self and inspection.status != "DRAFT":
             raise LockedError("Phiếu đã gửi, không được sửa kết quả")
+        if not is_self and inspection.status != "IN_PROGRESS":
+            raise LockedError("Chỉ ghi kết quả khi cuộc kiểm tra đang diễn ra")
 
         # Phiếu tự kiểm tra: tiêu chí phải thuộc đúng mẫu của phiếu
         if is_self and inspection.self_inspection:
@@ -32,6 +36,15 @@ class InspectionResultItemService(BaseService):
                 raise ValidationError(
                     "Dữ liệu không hợp lệ",
                     {"template_item_id": "Tiêu chí không thuộc mẫu của phiếu tự kiểm tra"},
+                )
+
+        # Cuộc kiểm tra Công an: tiêu chí phải thuộc mẫu của cuộc kiểm tra (nếu có chọn mẫu)
+        if not is_self and inspection.official_inspection:
+            template_id = inspection.official_inspection.template_id
+            if template_id is not None and template_id != item.template_id:
+                raise ValidationError(
+                    "Dữ liệu không hợp lệ",
+                    {"template_item_id": "Tiêu chí không thuộc mẫu của cuộc kiểm tra"},
                 )
 
         errors = {}
@@ -67,3 +80,5 @@ class InspectionResultItemService(BaseService):
         inspection = obj.inspection
         if inspection.inspection_kind == "SELF" and inspection.status != "DRAFT":
             raise LockedError("Phiếu đã gửi, không được xóa kết quả")
+        if inspection.inspection_kind == "OFFICIAL" and inspection.status != "IN_PROGRESS":
+            raise LockedError("Chỉ xóa kết quả khi cuộc kiểm tra đang diễn ra")

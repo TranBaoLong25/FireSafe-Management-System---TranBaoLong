@@ -1,16 +1,15 @@
-from datetime import datetime, timezone
-
-from app.errors import LockedError, ValidationError
+from app.errors import InvalidTransitionError, LockedError, ValidationError
 from app.models import Inspection, InspectionTemplate, InspectionTemplateItem, SelfInspection
 
 from . import notifier
-from .base_service import BaseService
+from .base_service import BaseService, utcnow
 from .inspection_service import apply_parent_filters
 
 
 class SelfInspectionService(BaseService):
-    """CRUD phiếu tự kiểm tra (UC05) và hành động gửi phiếu.
+    """CRUD phiếu tự kiểm tra (UC05) và hai hành động của luồng nộp, tiếp nhận.
 
+    Luồng:  DRAFT --submit (cơ sở)--> SUBMITTED --receive (Công an)--> RECEIVED
     Tạo phiếu: trước hết tạo bản ghi cha ở `inspections` (inspection_kind = SELF),
     sau đó truyền `inspection_id` đó vào đây.
     """
@@ -52,7 +51,7 @@ class SelfInspectionService(BaseService):
 
     @classmethod
     def submit(cls, db, pk: int):
-        """Gửi phiếu: DRAFT -> SUBMITTED, khóa phiếu và báo cho Manager."""
+        """Cơ sở nộp phiếu: DRAFT -> SUBMITTED, khóa phiếu và báo cho Manager."""
         obj = cls._get_or_404(db, pk)
         parent = obj.inspection
         if parent.status != "DRAFT":
@@ -74,7 +73,7 @@ class SelfInspectionService(BaseService):
             )
 
         parent.status = "SUBMITTED"
-        obj.submitted_at = datetime.now(timezone.utc).replace(tzinfo=None)
+        obj.submitted_at = utcnow()
         cls._commit(db)
 
         # Thông báo sau khi đã lưu; lỗi thông báo không làm mất việc gửi phiếu
@@ -85,6 +84,34 @@ class SelfInspectionService(BaseService):
                 "code": obj.code,
                 "facility_id": parent.facility_id,
                 "submitted_at": obj.submitted_at.isoformat(),
+            },
+        )
+        return cls.get_by_id(db, pk)
+
+    @classmethod
+    def receive(cls, db, pk: int, actor_id=None):
+        """Công an tiếp nhận phiếu: SUBMITTED -> RECEIVED, ghi người và thời điểm tiếp nhận."""
+        obj = cls._get_or_404(db, pk)
+        parent = obj.inspection
+        if parent.status != "SUBMITTED":
+            raise InvalidTransitionError(
+                f"Chỉ tiếp nhận phiếu đang SUBMITTED, phiếu này đang {parent.status}",
+                {"status": parent.status},
+            )
+
+        parent.status = "RECEIVED"
+        obj.received_by = actor_id
+        obj.received_at = utcnow()
+        cls._commit(db)
+
+        notifier.notify_roles(
+            notifier.SELF_INSPECTION_RECEIVED,
+            ["FACILITY_OWNER"],
+            {
+                "self_inspection_id": obj.inspection_id,
+                "code": obj.code,
+                "facility_id": parent.facility_id,
+                "received_at": obj.received_at.isoformat(),
             },
         )
         return cls.get_by_id(db, pk)

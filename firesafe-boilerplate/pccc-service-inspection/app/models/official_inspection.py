@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Date, DateTime, Enum, ForeignKey, CheckConstraint, func
+from sqlalchemy import Column, Integer, String, Text, Date, DateTime, Enum, ForeignKey, CheckConstraint, func
 from sqlalchemy.orm import relationship
 
 from app.database import Base
@@ -44,13 +44,22 @@ class OfficialInspection(Base):
         nullable=True
     )
 
+    # Mẫu checklist dùng cho cuộc kiểm tra; có thì mới kiểm tra được "đã ghi đủ mục"
+    template_id = Column(
+        Integer,
+        ForeignKey('inspection_templates.template_id'),
+        nullable=True,
+        index=True
+    )
+
     decision_no = Column(String(100), nullable=True)
     decision_date = Column(Date, nullable=True)
     scheduled_date = Column(Date, nullable=True)
 
     # DateTime (không dùng Time) để kiểm tra kéo dài nhiều ngày vẫn đúng
-    start_time = Column(DateTime, nullable=True)
-    end_time = Column(DateTime, nullable=True)
+    start_time = Column(DateTime, nullable=True)   # do API start ghi
+    end_time = Column(DateTime, nullable=True)     # do API complete ghi
+    cancel_reason = Column(Text, nullable=True)
 
     # tham chiếu pccc-service-auth
     lead_inspector_id = Column(Integer, nullable=False)

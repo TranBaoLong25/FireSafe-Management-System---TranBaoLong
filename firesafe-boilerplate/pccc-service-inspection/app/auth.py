@@ -23,6 +23,14 @@ def _permissions_of(payload: dict) -> set:
     return set(payload.get("permissions") or [])
 
 
+def user_id_of(payload: dict) -> Optional[int]:
+    """Id người dùng lấy từ claim `sub` của token (None nếu không phải số)."""
+    try:
+        return int(payload.get("sub"))
+    except (TypeError, ValueError):
+        return None
+
+
 def require_permission(permission: str):
     """Tạo dependency: yêu cầu đăng nhập và có quyền `permission`."""
 

@@ -12,7 +12,7 @@ API = "/api/v1"
 ALL_PERMISSIONS = [
     "checklist:read", "checklist:write",
     "self_inspection:read", "self_inspection:write",
-    "inspection:read", "inspection:write",
+    "inspection:read", "inspection:write", "inspection:approve",
     "finding:read", "finding:write",
 ]
 
@@ -157,3 +157,74 @@ def notifier():
     module.set_notifier(fake)
     yield fake
     module.set_notifier(old)
+
+
+# ------------------------------------------------------------------ luồng kế hoạch
+@pytest.fixture()
+def submitted_self(client, full, make_template, make_self, answer_all):
+    """Phiếu tự kiểm tra của cơ sở 5, đã trả lời đủ và đã nộp (SUBMITTED)."""
+    tpl = make_template()
+    iid = make_self(tpl["template_id"], facility_id=5)
+    answer_all(iid, tpl)
+    assert client.post(f"{API}/self-inspections/{iid}/submit", headers=full).status_code == 200
+    return iid
+
+
+@pytest.fixture()
+def make_plan(client, full):
+    """Tạo kế hoạch DRAFT kèm các cơ sở. scheduled=None để bỏ ngày dự kiến."""
+    def _make(facility_ids=(1,), scheduled="2026-12-20", with_facilities=True):
+        n = next(_counter)
+        r = client.post(f"{API}/inspection-plans", headers=full, json={
+            "code": f"KH-{n}", "name": f"Kế hoạch {n}", "year": 2026, "quarter": 4, "unit_id": 1})
+        assert r.status_code == 201, r.json()
+        plan_id = r.json()["data"]["plan_id"]
+        pf_ids = []
+        for fid in (facility_ids if with_facilities else ()):
+            body = {"plan_id": plan_id, "facility_id": fid}
+            if scheduled:
+                body["scheduled_date"] = scheduled
+            r = client.post(f"{API}/inspection-plan-facilities", headers=full, json=body)
+            assert r.status_code == 201, r.json()
+            pf_ids.append(r.json()["data"]["plan_facility_id"])
+        return {"plan_id": plan_id, "pf_ids": pf_ids}
+    return _make
+
+
+@pytest.fixture()
+def approved_plan(client, full, make_plan):
+    """Kế hoạch đã trình và đã duyệt (APPROVED)."""
+    def _make(**kwargs):
+        plan = make_plan(**kwargs)
+        pid = plan["plan_id"]
+        assert client.post(f"{API}/inspection-plans/{pid}/submit", headers=full).status_code == 200
+        assert client.post(f"{API}/inspection-plans/{pid}/approve", headers=full).status_code == 200
+        return plan
+    return _make
+
+
+# ------------------------------------------------------------ luồng kiểm tra Công an
+@pytest.fixture()
+def make_official(client, full, make_parent):
+    """Tạo cha OFFICIAL + cuộc kiểm tra (PLANNED). Trả về inspection_id."""
+    def _make(plan=None, pf_index=0, template_id=None, facility_id=1):
+        iid = make_parent("OFFICIAL", facility_id)
+        body = {"inspection_id": iid, "code": f"KT-{iid}", "inspection_type": "PLANNED",
+                "lead_inspector_id": 5, "management_unit_id": 1}
+        if plan:
+            body["plan_id"] = plan["plan_id"]
+            body["plan_facility_id"] = plan["pf_ids"][pf_index]
+        if template_id:
+            body["template_id"] = template_id
+        r = client.post(f"{API}/official-inspections", headers=full, json=body)
+        assert r.status_code == 201, r.json()
+        return iid
+    return _make
+
+
+@pytest.fixture()
+def add_member(client, full):
+    def _add(iid, user_id, role="MEMBER"):
+        return client.post(f"{API}/inspection-team-members", headers=full, json={
+            "official_inspection_id": iid, "user_id": user_id, "role": role})
+    return _add

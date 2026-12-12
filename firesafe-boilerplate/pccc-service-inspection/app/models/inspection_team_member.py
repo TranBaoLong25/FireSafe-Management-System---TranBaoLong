@@ -9,12 +9,14 @@ class InspectionTeamMember(Base):
     __tablename__ = 'inspection_team_members'
     __table_args__ = (
         UniqueConstraint('official_inspection_id', 'user_id', name='uq_team_member_user'),
-        # Mỗi cuộc kiểm tra chỉ có một trưởng đoàn
+        # Mỗi cuộc kiểm tra chỉ có một trưởng đoàn. Phải khai báo cả hai dialect:
+        # thiếu sqlite_where thì SQLite tạo index duy nhất trên mọi thành viên.
         Index(
             'uq_team_one_leader',
             'official_inspection_id',
             unique=True,
-            postgresql_where=text("role = 'LEADER'")
+            postgresql_where=text("role = 'LEADER'"),
+            sqlite_where=text("role = 'LEADER'")
         ),
     )
 
