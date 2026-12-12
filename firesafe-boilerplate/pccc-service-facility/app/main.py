@@ -9,7 +9,7 @@ import os
 from fastapi import FastAPI
 from sqlalchemy.orm import sessionmaker
 
-from app import models  # noqa: F401  (đăng ký 10 model vào metadata)
+from app import models  # noqa: F401  (đăng ký 11 model vào metadata)
 from app.config import auto_create_tables, database_url, jwt_secret
 from app.database import Base, make_engine
 from app.errors import register_error_handlers
@@ -29,8 +29,8 @@ def create_app() -> FastAPI:
     engine = make_engine(database_url())
     app = FastAPI(
         title="pccc-service-facility",
-        version="1.0.0",
-        description="Quản lý cơ sở, chủ sở hữu, người liên hệ, hồ sơ PCCC, tài liệu và phương án chữa cháy (UC02, UC03).",
+        version="1.1.0",
+        description="Quản lý cơ sở, chủ sở hữu, người liên hệ, hồ sơ PCCC, tài liệu (nhiều phiên bản, tải file), phương án chữa cháy, xóa mềm và nhật ký thay đổi (UC02, UC03).",
     )
     app.state.engine = engine
     app.state.session_factory = sessionmaker(bind=engine)

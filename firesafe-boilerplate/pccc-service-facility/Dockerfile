@@ -3,7 +3,8 @@ FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
-    PORT=3001
+    PORT=3001 \
+    UPLOAD_DIR=/srv/uploads
 
 WORKDIR /srv
 
@@ -14,7 +15,9 @@ RUN pip install -r requirements.txt
 COPY . .
 
 # Chạy bằng người dùng không phải root
-RUN useradd --create-home --uid 10001 appuser && chown -R appuser /srv
+# /srv/uploads chứa file tài liệu: nên mount volume vào đây để không mất khi container chạy lại
+RUN useradd --create-home --uid 10001 appuser && mkdir -p /srv/uploads && chown -R appuser /srv
+VOLUME ["/srv/uploads"]
 USER appuser
 
 EXPOSE 3001

@@ -5,8 +5,10 @@ from sqlalchemy.orm import relationship
 
 from app.database import Base
 
+from .soft_delete import SoftDeleteMixin
 
-class Document(Base):
+
+class Document(SoftDeleteMixin, Base):
     """Tài liệu PCCC. Lưu phiên bản HIỆN TẠI; các bản cũ nằm ở DocumentVersion."""
     __tablename__ = 'documents'
 

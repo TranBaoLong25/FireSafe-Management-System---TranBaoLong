@@ -3,8 +3,10 @@ from sqlalchemy.orm import relationship
 
 from app.database import Base
 
+from .soft_delete import SoftDeleteMixin
 
-class FireSafetyDossier(Base):
+
+class FireSafetyDossier(SoftDeleteMixin, Base):
     """Hồ sơ PCCC của cơ sở: tập hợp các tài liệu PCCC (Document)."""
     __tablename__ = 'fire_safety_dossiers'
 

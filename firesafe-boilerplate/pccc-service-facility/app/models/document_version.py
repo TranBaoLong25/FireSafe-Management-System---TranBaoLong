@@ -1,5 +1,5 @@
 from sqlalchemy import (
-    Column, Integer, String, Text, DateTime, ForeignKey, UniqueConstraint, func
+    Column, BigInteger, Integer, String, Text, DateTime, ForeignKey, UniqueConstraint, func
 )
 from sqlalchemy.orm import relationship
 
@@ -19,6 +19,13 @@ class DocumentVersion(Base):
     )
     version_no = Column(Integer, nullable=False)
     file_url = Column(String(500), nullable=False)
+
+    # Thông tin file của phiên bản này
+    file_name = Column(String(255), nullable=True)
+    file_size = Column(BigInteger, nullable=True)   # byte
+    mime_type = Column(String(100), nullable=True)
+    # Đường dẫn file trong kho lưu trữ của service; None nếu chỉ lưu liên kết ngoài (file_url)
+    storage_key = Column(String(500), nullable=True)
 
     # tham chiếu pccc-service-auth, chỉ lưu ID
     uploaded_by = Column(Integer, nullable=True)

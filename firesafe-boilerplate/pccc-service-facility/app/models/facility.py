@@ -5,8 +5,10 @@ from sqlalchemy.orm import relationship
 
 from app.database import Base
 
+from .soft_delete import SoftDeleteMixin
 
-class Facility(Base):
+
+class Facility(SoftDeleteMixin, Base):
     """Cơ sở thuộc diện kiểm tra/quản lý PCCC (đối tượng trung tâm của service)."""
     __tablename__ = 'facilities'
 

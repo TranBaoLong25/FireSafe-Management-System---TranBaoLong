@@ -50,6 +50,11 @@ class ConflictError(ServiceError):
     code = "CONFLICT"
 
 
+class PayloadTooLargeError(ServiceError):
+    status = 413
+    code = "FILE_TOO_LARGE"
+
+
 class LockedError(ConflictError):
     """Phiếu đã gửi nên bị khóa, không được sửa/xóa."""
     code = "INSPECTION_LOCKED"

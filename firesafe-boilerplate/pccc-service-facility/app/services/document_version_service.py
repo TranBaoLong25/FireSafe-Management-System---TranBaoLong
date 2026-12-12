@@ -1,6 +1,7 @@
 from app.errors import ConflictError, ValidationError
 from app.models import Document, DocumentVersion
 
+from . import access
 from .base_service import BaseService
 
 
@@ -13,9 +14,19 @@ class DocumentVersionService(BaseService):
     - Không xóa được phiên bản đang là phiên bản hiện tại.
     """
     model = DocumentVersion
+    audit_entity = "document_version"
+    parent_checks = {"document_id": access.can_access_document}
     filter_fields = ("document_id", "version_no", "uploaded_by")
     search_fields = ("change_note",)
     default_sort = ["document_id", "version_no"]
+
+    @classmethod
+    def access_conditions(cls, actor, trash=False):
+        return access.version_conditions(actor)
+
+    @classmethod
+    def facility_id_of(cls, db, obj):
+        return access.facility_of_document(db, obj.document_id)
 
     @classmethod
     def validate(cls, db, merged, instance=None):

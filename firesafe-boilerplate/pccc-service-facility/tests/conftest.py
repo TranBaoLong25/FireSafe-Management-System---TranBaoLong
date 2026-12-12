@@ -8,14 +8,20 @@ from fastapi.testclient import TestClient
 
 SECRET = "test-secret"
 API = "/api/v1"
-ALL_PERMISSIONS = ["facility:read", "facility:write"]
+ALL_PERMISSIONS = [
+    "facility:read", "facility:write", "facility:delete", "facility:restore",
+    "dossier:read", "dossier:write", "dossier:delete", "dossier:restore",
+    "audit:read",
+]
+# Quyền của chủ cơ sở (vai trò REPRESENTATIVE): xem cơ sở, quản lý hồ sơ của mình
+OWNER_PERMISSIONS = ["facility:read", "dossier:read", "dossier:write", "audit:read"]
 
 _counter = itertools.count(1)
 
 
-def _token(permissions, secret=SECRET, ttl=3600):
+def _token(permissions, secret=SECRET, ttl=3600, sub="1", roles=("TEST",)):
     return jwt.encode(
-        {"sub": "1", "roles": ["TEST"], "permissions": list(permissions),
+        {"sub": sub, "roles": list(roles), "permissions": list(permissions),
          "exp": int(time.time()) + ttl},
         secret, algorithm="HS256",
     )
@@ -26,6 +32,7 @@ def app(tmp_path, monkeypatch):
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path / 'test.db'}")
     monkeypatch.setenv("JWT_SECRET", SECRET)
     monkeypatch.setenv("AUTO_CREATE_TABLES", "true")
+    monkeypatch.setenv("UPLOAD_DIR", str(tmp_path / "uploads"))
     from app.main import create_app
 
     application = create_app()
@@ -42,6 +49,14 @@ def client(app):
 def headers():
     def _make(*permissions):
         return {"Authorization": "Bearer " + _token(permissions)}
+    return _make
+
+
+@pytest.fixture()
+def as_user():
+    """Header của một người dùng cụ thể: as_user(7, ["REPRESENTATIVE"], *quyền)."""
+    def _make(user_id, roles, *permissions):
+        return {"Authorization": "Bearer " + _token(permissions, sub=str(user_id), roles=roles)}
     return _make
 
 

@@ -1,13 +1,24 @@
 from app.errors import ValidationError
 from app.models import FacilityOwner
 
+from . import access
 from .base_service import BaseService
 
 
 class FacilityOwnerService(BaseService):
     """CRUD liên kết cơ sở - tổ chức/cá nhân chịu trách nhiệm."""
     model = FacilityOwner
+    audit_entity = "facility_owner"
+    parent_checks = {"facility_id": access.can_access_facility}
     filter_fields = ("facility_id", "organization_id", "owner_user_id", "role")
+
+    @classmethod
+    def access_conditions(cls, actor, trash=False):
+        return access.facility_child_conditions(FacilityOwner.facility_id, actor)
+
+    @classmethod
+    def facility_id_of(cls, db, obj):
+        return obj.facility_id
 
     @classmethod
     def validate(cls, db, merged, instance=None):

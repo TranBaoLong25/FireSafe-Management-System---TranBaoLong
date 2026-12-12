@@ -23,3 +23,5 @@ class FireSafetyDossierOut(FireSafetyDossierCreate):
     dossier_id: int
     created_at: datetime
     updated_at: datetime
+    deleted_at: Optional[datetime] = None
+    deleted_by: Optional[int] = None

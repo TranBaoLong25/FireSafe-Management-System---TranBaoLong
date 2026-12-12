@@ -43,3 +43,5 @@ class DocumentOut(DocumentCreate):
     document_id: int
     version: int
     uploaded_at: datetime
+    deleted_at: Optional[datetime] = None
+    deleted_by: Optional[int] = None

@@ -21,6 +21,9 @@ env/
 htmlcov/
 report.xml
 
+# File tài liệu tải lên khi chạy local
+uploads/
+
 # CSDL local và log
 *.db
 *.sqlite3

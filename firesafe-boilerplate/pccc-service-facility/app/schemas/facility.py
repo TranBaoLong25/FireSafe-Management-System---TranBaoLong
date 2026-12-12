@@ -43,3 +43,5 @@ class FacilityOut(FacilityCreate):
     facility_id: int
     created_at: datetime
     updated_at: datetime
+    deleted_at: Optional[datetime] = None   # có giá trị = đang trong thùng rác
+    deleted_by: Optional[int] = None

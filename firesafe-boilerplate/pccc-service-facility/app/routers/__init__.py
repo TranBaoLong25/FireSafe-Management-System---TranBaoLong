@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from . import (
+    audit_logs,
     document_types,
     document_versions,
     documents,
@@ -15,6 +16,7 @@ from . import (
 
 api_router = APIRouter()
 for module in (
+    audit_logs,
     facility_types,
     facilities,
     organizations,

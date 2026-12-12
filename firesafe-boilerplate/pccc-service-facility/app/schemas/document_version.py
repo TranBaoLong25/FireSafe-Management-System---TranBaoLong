@@ -25,3 +25,6 @@ class DocumentVersionOut(DocumentVersionCreate):
     model_config = {"extra": "ignore"}
     document_version_id: int
     uploaded_at: datetime
+    file_name: Optional[str] = None
+    file_size: Optional[int] = None
+    mime_type: Optional[str] = None
