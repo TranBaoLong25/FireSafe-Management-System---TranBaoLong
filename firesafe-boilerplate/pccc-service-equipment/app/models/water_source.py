@@ -28,4 +28,4 @@ class WaterSource(Base):
         Enum('USABLE', 'LIMITED', 'BROKEN', name='water_source_statuses'),
         default='USABLE',
         nullable=False
-    )
+    )       
