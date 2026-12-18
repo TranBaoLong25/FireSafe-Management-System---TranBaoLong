@@ -1,9 +1,12 @@
-// Định tuyến bằng #/duong-dan. Mỗi trang: page({path, title, group, menu, perm, owner, render(view, params)})
+// Định tuyến bằng #/duong-dan. Mỗi trang: page({path, title, group, menu, perm, kpi, render(view, params)})
+//   kpi (không bắt buộc): {label, path, query} – ô số liệu nhanh trên trang chủ, đếm bằng meta.total của API
 import { can } from "./api.js";
 import { h, errorText } from "./ui.js";
 
 const pages = [];
 export const page = (def) => pages.push(def);
+// Trang có quyền xem và có trên menu (trang chủ dùng để tự hiện lối tắt, số liệu nhanh)
+export const visiblePages = () => pages.filter((p) => p.menu && (!p.perm || can(...[].concat(p.perm))));
 export const go = (path) => { location.hash = "#" + path; };
 
 function match(path) {
@@ -20,9 +23,9 @@ const GROUPS = ["", "Quản trị", "Cơ sở", "Thiết bị", "Kiểm tra", "T
 
 export function buildMenu(nav) {
   const groups = Object.fromEntries(GROUPS.map((g) => [g, []]));
-  for (const p of pages.filter((p) => p.menu && (!p.perm || can(...[].concat(p.perm))))) (groups[p.group || ""] ||= []).push(p);
+  for (const p of visiblePages()) (groups[p.group || ""] ||= []).push(p);
   nav.replaceChildren(...Object.entries(groups).filter(([, ps]) => ps.length).flatMap(([g, ps]) => [g ? h("h4", {}, g) : null,
-    ...ps.map((p) => h("a", { href: "#" + p.path, "data-path": p.path }, p.menu, p.soon ? h("span", { class: "soon" }, "sắp có") : null))]).filter(Boolean));
+    ...ps.map((p) => h("a", { href: "#" + p.path, "data-path": p.path }, p.menu))]).filter(Boolean));
 }
 
 export function start(view, titleEl, nav) {

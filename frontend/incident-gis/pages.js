@@ -34,6 +34,7 @@ const kv = (pairs) => h("dl", { class: "kv" }, pairs.flatMap(([k, v]) => [h("dt"
 // ================= TỒN TẠI =================
 page({
   path: "/findings", title: "Tồn tại PCCC", menu: "Tồn tại PCCC", group: G, perm: "finding:read",
+  kpi: { label: "Tồn tại mới ghi nhận", path: "/findings", query: { status: "MỚI" } },
   async render(view) {
     const opts = await facilityOptions();
     let filters = {};
@@ -131,6 +132,7 @@ function recCard(r, reload) {
 
 page({
   path: "/recommendations", title: "Kiến nghị khắc phục", menu: "Kiến nghị khắc phục", group: G, perm: "finding:read",
+  kpi: { label: "Kiến nghị quá hạn khắc phục", path: "/recommendations", query: { status: "QUÁ_HẠN" } },
   render(view) {
     let filters = {};
     const table = dataTable({
@@ -152,6 +154,7 @@ page({
 // ================= VI PHẠM – XỬ PHẠT =================
 page({
   path: "/violations", title: "Vi phạm và xử phạt", menu: "Vi phạm, xử phạt", group: G, perm: "violation:read",
+  kpi: { label: "Vi phạm đang xử lý", path: "/violations", query: { status: "ĐANG_XỬ_LÝ" } },
   async render(view) {
     const opts = await facilityOptions();
     let filters = {};

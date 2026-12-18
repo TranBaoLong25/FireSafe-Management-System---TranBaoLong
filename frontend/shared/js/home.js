@@ -1,43 +1,38 @@
-// Trang chủ cho mọi vai trò: lời chào, số liệu nhanh theo quyền, lối tắt, tình trạng hệ thống (Admin).
+// Trang chủ dùng chung. Không ghi cứng chức năng của service nào: lối tắt và số liệu nhanh
+// tự lấy từ các trang mà từng service đã khai báo bằng page({...}).
 import { api, can, session } from "./api.js";
-import { page } from "./router.js";
+import { page, visiblePages } from "./router.js";
 import { h, fmtDate } from "./ui.js";
 
-const KPIS = [
-  { label: "Cơ sở đang quản lý", perm: "facility:read", path: "/facilities", href: "/facilities" },
-  { label: "Thiết bị quá hạn / sắp tới hạn bảo dưỡng", perm: "equipment:read", path: "/equipment/due-maintenance", href: "/equipment" },
-  { label: "Kế hoạch kiểm tra", perm: "inspection:read", path: "/inspection-plans", href: "/inspection-plans" },
-  { label: "Tồn tại mới ghi nhận", perm: "finding:read", path: "/findings", query: { status: "MỚI" }, href: "/findings" },
-  { label: "Kiến nghị quá hạn khắc phục", perm: "finding:read", path: "/recommendations", query: { status: "QUÁ_HẠN" }, href: "/recommendations" },
-  { label: "Vi phạm đang xử lý", perm: "violation:read", path: "/violations", query: { status: "ĐANG_XỬ_LÝ" }, href: "/violations" },
-  { label: "Sự cố đang xử lý", perm: "incident:read", path: "/incidents", query: { status: "ĐANG_XỬ_LÝ" }, href: "/incidents" },
-];
 const SERVICES = [["auth", "Đăng nhập, người dùng"], ["facility", "Cơ sở, hồ sơ"], ["equipment", "Thiết bị, an toàn"],
   ["inspection", "Kiểm tra"], ["incident-gis", "Vi phạm, sự cố, bản đồ"]];
 
 page({
   path: "/", title: "Trang chủ", menu: "Trang chủ",
-  async render(view) {
+  render(view) {
     const u = session.user || {};
-    const kpis = KPIS.filter((k) => can(k.perm));
-    const tiles = kpis.map((k) => {
+    const pages = visiblePages().filter((p) => p.path !== "/");
+    const kpis = pages.filter((p) => p.kpi).map((p) => {
       const n = h("div", { class: "n" }, "…");
-      api(k.path, { query: { ...k.query, page: 1, limit: 1 } })
+      api(p.kpi.path, { query: { ...p.kpi.query, page: 1, limit: 1 } })
         .then((r) => { n.textContent = r.meta?.total ?? r.data?.length ?? 0; })
         .catch(() => { n.textContent = "—"; n.title = "Service chưa phản hồi"; });
-      return h("a", { class: "kpi", href: "#" + k.href }, h("div", { class: "l" }, k.label), n);
+      return h("a", { class: "kpi", href: "#" + p.path }, h("div", { class: "l" }, p.kpi.label), n);
     });
+    const links = pages.map((p) => h("a", { class: "kpi", href: "#" + p.path }, h("div", { class: "l" }, p.group || "Chức năng"), h("b", {}, p.menu)));
     view.replaceChildren(
       h("div", { class: "card" }, h("h2", {}, `Xin chào, ${u.full_name || u.username}`),
         h("div", { class: "row" }, h("span", {}, "Vai trò: ", (u.roles || []).join(", ") || "—"), h("span", { class: "sp" }),
           h("span", { class: "badge info" }, "Hôm nay " + fmtDate(new Date())))),
-      kpis.length ? h("div", { class: "card" }, h("h2", {}, "Số liệu nhanh"), h("div", { class: "grid" }, tiles))
-        : h("div", { class: "card" }, "Tài khoản chưa được gán quyền xem dữ liệu nào. Liên hệ quản trị viên."),
+      kpis.length ? h("div", { class: "card" }, h("h2", {}, "Số liệu nhanh"), h("div", { class: "grid" }, kpis)) : null,
+      h("div", { class: "card" }, h("h2", {}, "Chức năng"),
+        links.length ? h("div", { class: "grid" }, links) : h("div", { class: "empty" }, "Tài khoản chưa có quyền dùng chức năng nào. Liên hệ quản trị viên.")),
       can("audit:read") ? healthCard() : null,
     );
   },
 });
 
+// Tình trạng 5 service qua gateway (chỉ Admin / người có quyền xem nhật ký)
 function healthCard() {
   const rows = SERVICES.map(([svc, desc]) => {
     const st = h("span", { class: "badge" }, "đang kiểm tra");

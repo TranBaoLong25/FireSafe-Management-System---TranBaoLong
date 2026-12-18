@@ -15,7 +15,6 @@ button,input,select,textarea{font:inherit}
 .menu a{display:block;padding:9px 12px;border-radius:8px;color:#dfe3ea;text-decoration:none;margin-bottom:2px}
 .menu a:hover{background:#232b38}
 .menu a.on{background:var(--red);color:#fff}
-.menu a .soon{float:right;font-size:11px;color:#8a93a3}
 .main{flex:1;min-width:0;display:flex;flex-direction:column}
 .top{display:flex;align-items:center;gap:12px;padding:12px 24px;background:#fff;border-bottom:1px solid var(--line)}
 .top h1{font-size:18px;margin:0;flex:1}
