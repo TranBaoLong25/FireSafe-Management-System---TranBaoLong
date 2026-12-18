@@ -16,7 +16,7 @@ $$ LANGUAGE plpgsql;
 -- ---------------- UC07: Phát hiện / Vi phạm / Xử phạt / Khắc phục ----------------
 CREATE TABLE IF NOT EXISTS findings (
   finding_id      UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  facility_id     UUID NOT NULL,                       -- Ref: facility-service
+  facility_id     BIGINT NOT NULL,                     -- Ref: facility-service (id số nguyên)
   source_type     VARCHAR(30) NOT NULL,
   source_id       UUID,                                -- Ref: inspection-service
   description     TEXT NOT NULL,
@@ -37,7 +37,7 @@ CREATE INDEX IF NOT EXISTS idx_findings_status ON findings(status);
 CREATE TABLE IF NOT EXISTS violations (
   violation_id    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   code            VARCHAR(50) NOT NULL UNIQUE,
-  facility_id     UUID NOT NULL,                       -- Ref
+  facility_id     BIGINT NOT NULL,                     -- Ref: facility-service
   finding_id      UUID REFERENCES findings(finding_id) ON DELETE SET NULL,
   violation_type  VARCHAR(100) NOT NULL,
   description     TEXT,
@@ -94,7 +94,7 @@ CREATE TABLE IF NOT EXISTS incidents (
   incident_id      UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   code             VARCHAR(50) NOT NULL UNIQUE,
   incident_type    VARCHAR(20) NOT NULL,
-  facility_id      UUID,                               -- Ref (nullable)
+  facility_id      BIGINT,                             -- Ref: facility-service (nullable)
   occurred_at      TIMESTAMPTZ NOT NULL,
   reported_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
   reported_by      UUID,                               -- Ref: auth-service

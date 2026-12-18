@@ -9,7 +9,7 @@ Severity = Literal["NHẸ", "TRUNG_BÌNH", "NGHIÊM_TRỌNG"]
 
 class FindingIn(BaseModel):
     """UC07 – tồn tại PCCC phát hiện qua tự kiểm tra hoặc kiểm tra của Công an."""
-    facility_id: UUID
+    facility_id: int = Field(gt=0)  # id cơ sở bên facility-service (số nguyên)
     source_type: Literal["SELF_INSPECTION", "OFFICIAL_INSPECTION"]
     source_id: Optional[UUID] = None
     description: str = Field(min_length=1)

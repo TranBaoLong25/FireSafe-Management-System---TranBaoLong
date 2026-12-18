@@ -4,7 +4,7 @@ from tests.conftest import auth
 ADMIN = auth()
 INSPECTOR = auth(["INSPECTOR"], ["violation:read", "violation:write", "penalty:read", "penalty:write"])
 OWNER = auth(["FACILITY_OWNER"], ["violation:read"])
-FAC = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+FAC = 1
 NO_ID = "00000000-0000-0000-0000-000000000000"
 
 

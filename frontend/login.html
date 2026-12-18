@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Đăng nhập – FireSafe</title>
+  <link rel="stylesheet" href="shared/css/app.css">
+</head>
+<body>
+  <div class="login">
+    <form class="card" id="f">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#f97066" stroke-width="2" aria-hidden="true"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-7 1 2 2 3 3 3 0-3-1-5 0-8z"/></svg>
+      <h1>Đăng nhập FireSafe</h1>
+      <p>Hệ thống quản lý cơ sở thuộc diện kiểm tra PCCC</p>
+      <div class="form" style="grid-template-columns:1fr">
+        <label class="f">Tên đăng nhập<input name="username" autocomplete="username" required autofocus></label>
+        <label class="f">Mật khẩu<input name="password" type="password" autocomplete="current-password" required></label>
+        <button class="btn pri" type="submit">Đăng nhập</button>
+      </div>
+      <div class="err" id="err" role="alert"></div>
+    </form>
+  </div>
+  <script type="module">
+    import { login, session } from "./shared/js/api.js";
+    const f = document.getElementById("f"), err = document.getElementById("err");
+    const reason = new URLSearchParams(location.search).get("r");
+    if (reason) err.textContent = reason;
+    if (session.access) location.href = "index.html";
+    f.addEventListener("submit", async (e) => {
+      e.preventDefault(); err.textContent = "";
+      const btn = f.querySelector("button"); btn.disabled = true;
+      try { await login(f.username.value.trim(), f.password.value); location.href = "index.html"; }
+      catch (x) { err.textContent = x.status === 423 ? "Tài khoản đang bị khóa. " + x.message : x.message; }
+      finally { btn.disabled = false; }
+    });
+  </script>
+</body>
+</html>

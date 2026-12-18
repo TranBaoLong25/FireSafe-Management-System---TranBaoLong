@@ -11,7 +11,7 @@ from tests.conftest import auth
 ADMIN = auth()
 INSPECTOR = auth(["INSPECTOR"], ["finding:read", "finding:write"])
 OWNER = auth(["FACILITY_OWNER"], ["finding:read", "remediation:write"])
-FAC = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+FAC = 1
 NO_ID = "00000000-0000-0000-0000-000000000000"
 
 

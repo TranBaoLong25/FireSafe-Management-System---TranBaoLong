@@ -10,7 +10,7 @@ from app.schemas.findings import Severity
 
 class ViolationIn(BaseModel):
     code: str = Field(min_length=1, max_length=50)
-    facility_id: UUID
+    facility_id: int = Field(gt=0)  # id cơ sở bên facility-service (số nguyên)
     finding_id: Optional[UUID] = None
     violation_type: str = Field(min_length=1, max_length=100)
     description: Optional[str] = None

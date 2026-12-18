@@ -57,7 +57,7 @@ services:
       - incident-gis-data:/var/lib/postgresql/data
       - ./pccc-service-incident-gis/db/init:/docker-entrypoint-initdb.d:ro
 
-  # ---- Service API (mỗi người thêm khối của service mình khi Dockerfile đã viết xong, theo mẫu incident-gis) ----
+  # ---- 5 service API ----
   auth:
     build: { context: ., dockerfile: pccc-service-auth/Dockerfile }
     restart: unless-stopped
@@ -80,7 +80,56 @@ services:
     depends_on:
       incident-gis-db: { condition: service_healthy }
 
+  facility:
+    build: ./pccc-service-facility
+    restart: unless-stopped
+    environment:
+      PORT: 3002
+      DB_HOST: facility-db
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?Thieu JWT_SECRET trong file .env}
+    volumes:
+      - facility-uploads:/srv/uploads   # file tài liệu PCCC tải lên
+    ports: ["3002:3002"]
+    depends_on:
+      facility-db: { condition: service_healthy }
+
+  equipment:
+    build: ./pccc-service-equipment
+    restart: unless-stopped
+    environment:
+      PORT: 3003
+      DB_HOST: equipment-db
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?Thieu JWT_SECRET trong file .env}
+    ports: ["3003:3003"]
+    depends_on:
+      equipment-db: { condition: service_healthy }
+
+  inspection:
+    build: ./pccc-service-inspection
+    restart: unless-stopped
+    environment:
+      PORT: 3004
+      DB_HOST: inspection-db
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?Thieu JWT_SECRET trong file .env}
+    ports: ["3004:3004"]
+    depends_on:
+      inspection-db: { condition: service_healthy }
+
+  # ---- Cổng vào chung + giao diện web: http://localhost:8088 ----
+  gateway:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    ports: ["${GATEWAY_PORT:-8088}:80"]
+    volumes:
+      - ./gateway/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ../frontend:/usr/share/nginx/html:ro   # FE để riêng ở thư mục gốc repo
+    depends_on: [auth, facility, equipment, inspection, incident-gis]
+
 volumes:
+  facility-uploads:
   auth-data:
   facility-data:
   equipment-data:

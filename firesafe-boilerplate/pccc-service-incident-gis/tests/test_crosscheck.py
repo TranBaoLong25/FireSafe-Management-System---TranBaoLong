@@ -4,7 +4,7 @@ from tests.conftest import auth
 
 ADMIN = auth()
 OWNER = auth(["FACILITY_OWNER"], ["finding:read", "violation:read"])
-FAC = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
+FAC = 2
 UNIT = "cccccccc-cccc-cccc-cccc-cccccccccccc"
 
 

@@ -10,7 +10,7 @@ class IncidentIn(BaseModel):
     """UC08 – sự cố cháy, nổ, cứu nạn cứu hộ."""
     code: str = Field(min_length=1, max_length=50)
     incident_type: Literal["CHÁY", "NỔ", "CNCH", "SỰ_CỐ_KHÁC"]
-    facility_id: Optional[UUID] = None
+    facility_id: Optional[int] = Field(None, gt=0)
     occurred_at: datetime
     reported_by: Optional[UUID] = None
     address: Optional[str] = None

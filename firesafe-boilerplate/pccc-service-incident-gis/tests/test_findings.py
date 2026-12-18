@@ -2,7 +2,7 @@
 from tests.conftest import auth
 
 ADMIN = auth()
-FAC = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+FAC = 1
 
 
 def test_ghi_nhan_ton_tai_va_loc(client):

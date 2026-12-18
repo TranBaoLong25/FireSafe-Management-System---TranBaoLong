@@ -19,6 +19,10 @@ docker compose up -d --build
 docker compose ps
 ```
 
+Mở **http://localhost:8088**: giao diện web và mọi API (`/api/v1/...`) đi qua cổng vào chung (gateway nginx, file `gateway/nginx.conf`).
+Tài liệu API của từng service: `http://localhost:8088/docs/auth/` (thay `auth` bằng `facility`, `equipment`, `inspection`, `incident-gis`).
+Tạo tài khoản admin đầu tiên: `docker compose exec auth python scripts/seed_admin.py`. Giao diện web nằm riêng ở thư mục `frontend/` ngoài cùng repo (cạnh `firesafe-boilerplate`), hướng dẫn: `frontend/README.md`.
+
 Bảng CSDL tạo từ `pccc-service-x/db/init/*.sql` khi CSDL được tạo lần đầu. Sửa file SQL thì phải tạo lại:
 `docker compose down -v` (xóa dữ liệu) rồi `up` lại.
 
