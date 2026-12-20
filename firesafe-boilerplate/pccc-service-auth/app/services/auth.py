@@ -6,7 +6,7 @@ from sqlalchemy import text
 
 from app.core.config import settings
 from app.core.database import db
-from app.core.security import hash_token, new_refresh_token, verify_password
+from app.core.security import hash_password, hash_token, new_refresh_token, verify_password
 from app.services import audit
 
 BAD_LOGIN = "Sai tên đăng nhập hoặc mật khẩu"
@@ -96,3 +96,19 @@ def me(conn, user_id) -> dict:
         raise AppError.not_found()
     roles, perms = roles_and_permissions(conn, user_id)
     return {**dict(row), "roles": roles, "permissions": perms}
+
+
+def change_password(conn, user_id, old: str, new: str, meta: dict) -> None:
+    """Đổi mật khẩu; thu hồi mọi refresh token để các phiên khác phải đăng nhập lại."""
+    hashed = conn.execute(text("SELECT password_hash FROM users WHERE user_id = :u FOR UPDATE"),
+                          {"u": user_id}).scalar()
+    if hashed is None:
+        raise AppError.not_found()
+    if not verify_password(old, hashed):
+        raise AppError.bad_request("Mật khẩu hiện tại không đúng", [{"field": "old_password", "message": "không đúng"}])
+    if old == new:
+        raise AppError.bad_request("Mật khẩu mới phải khác mật khẩu cũ", [{"field": "new_password", "message": "trùng mật khẩu cũ"}])
+    conn.execute(text("UPDATE users SET password_hash = :h WHERE user_id = :u"), {"h": hash_password(new), "u": user_id})
+    conn.execute(text("UPDATE refresh_tokens SET revoked = TRUE, revoked_at = now() WHERE user_id = :u AND NOT revoked"),
+                 {"u": user_id})
+    audit.write(conn, "PASSWORD_CHANGE", user_id=user_id, ip=meta.get("ip"))

@@ -101,3 +101,18 @@ def test_nhat_ky_dang_nhap(client):
     with db.engine.begin() as c:
         actions = set(c.execute(text("SELECT action FROM audit_logs")).scalars())
     assert {"LOGIN_SUCCESS", "LOGIN_FAILED", "LOGOUT"} <= actions
+
+
+def test_doi_mat_khau(client):
+    new_user("doimk1")
+    d = login(client, "doimk1").json()["data"]
+    h = {"Authorization": f"Bearer {d['access_token']}"}
+    url = "/api/v1/auth/change-password"
+    assert client.post(url, json={"old_password": "sai", "new_password": "MoiMoi@2026"}, headers=h).status_code == 400
+    assert client.post(url, json={"old_password": PASS, "new_password": "ngan"}, headers=h).status_code == 400
+    assert client.post(url, json={"old_password": PASS, "new_password": PASS}, headers=h).status_code == 400
+    assert client.post(url, json={"old_password": PASS, "new_password": "MoiMoi@2026"}).status_code == 401
+    assert client.post(url, json={"old_password": PASS, "new_password": "MoiMoi@2026"}, headers=h).status_code == 204
+    assert login(client, "doimk1").status_code == 401
+    assert login(client, "doimk1", "MoiMoi@2026").status_code == 200
+    assert client.post("/api/v1/auth/refresh", json={"refresh_token": d["refresh_token"]}).status_code == 401

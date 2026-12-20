@@ -3,10 +3,6 @@ import { page } from "./router.js";
 import { h } from "./ui.js";
 
 const SOON = [
-  ["Quản trị", "/users", "Người dùng", "user:read", "Huỳnh Thúy Hằng", "T7-02"],
-  ["Quản trị", "/roles", "Vai trò – quyền", "role:read", "Huỳnh Thúy Hằng", "T7-02"],
-  ["Quản trị", "/catalogs", "Danh mục dùng chung", "catalog:read", "Huỳnh Thúy Hằng", "T7-12"],
-  ["Quản trị", "/audit-logs", "Nhật ký hoạt động", "audit:read", "Huỳnh Thúy Hằng", "T7-12"],
   ["Cơ sở", "/facilities", "Danh sách cơ sở", "facility:read", "Huỳnh Trần Duy", "T7-04"],
   ["Cơ sở", "/dossiers", "Hồ sơ PCCC", "dossier:read", "Huỳnh Trần Duy", "T7-05"],
   ["Kiểm tra", "/self-inspections", "Phiếu tự kiểm tra", "self_inspection:read", "Lê Văn Long", "T7-08"],
