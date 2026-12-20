@@ -307,10 +307,11 @@ def test_cancel_plan_blocked_when_inspection_in_progress(client, full, started):
     assert r.status_code == 409 and err(r)["code"] == "INVALID_TRANSITION"
 
 
-# ===== Biên bản: lập, ký, gửi ===============================================
+# ===== Biên bản: lập thủ công ===============================================
+# Tự tạo dự thảo, ký, từ chối ký, gửi: xem test_report_*.py (marker flow_report).
 def report_body(iid, no="BB-001"):
     return {"official_inspection_id": iid, "report_no": no, "report_date": "2026-12-20",
-            "conclusion": "Đạt yêu cầu"}
+            "content": "Nội dung biên bản", "conclusion": "Đạt yêu cầu"}
 
 
 def test_report_only_after_complete(client, full, started):
@@ -320,10 +321,10 @@ def test_report_only_after_complete(client, full, started):
 
 
 def test_report_status_and_signature_not_writable(client, full, completed):
-    body = {**report_body(completed["iid"]), "status": "SIGNED", "signed_file_url": "http://x"}
+    body = {**report_body(completed["iid"]), "status": "SIGNED", "sent_at": "2026-12-20T00:00:00"}
     r = client.post(f"{API}/inspection-reports", headers=full, json=body)
     assert r.status_code == 400
-    assert {"status", "signed_file_url"} <= set(err(r)["details"])
+    assert {"status", "sent_at"} <= set(err(r)["details"])
 
 
 def test_one_report_per_inspection(client, full, completed):
@@ -333,72 +334,9 @@ def test_one_report_per_inspection(client, full, completed):
     assert r.status_code == 409
 
 
-@pytest.fixture()
-def report(client, full, completed):
+def test_draft_report_is_editable(client, full, completed):
     r = client.post(f"{API}/inspection-reports", headers=full, json=report_body(completed["iid"]))
-    assert r.status_code == 201
-    assert r.json()["data"]["status"] == "DRAFT"
-    return r.json()["data"]["inspection_report_id"]
-
-
-def rurl(rid, action=""):
-    return f"{API}/inspection-reports/{rid}{action}"
-
-
-def test_sign_report_success(client, full, report):
-    r = client.post(rurl(report, "/sign"), headers=full, json={
-        "signed_file_url": "https://files/bien-ban-001.pdf",
-        "facility_representative": "Nguyễn Văn A"})
-    assert r.status_code == 200, r.json()
-    data = r.json()["data"]
-    assert data["status"] == "SIGNED"
-    assert data["signed_file_url"] == "https://files/bien-ban-001.pdf"
-    assert data["facility_representative"] == "Nguyễn Văn A"
-    assert data["signed_by"] == 1 and data["signed_at"] is not None
-
-
-def test_sign_requires_signed_file(client, full, report):
-    for body in ({}, {"signed_file_url": "   "}):
-        r = client.post(rurl(report, "/sign"), headers=full, json=body)
-        assert r.status_code == 400 and "signed_file_url" in err(r)["details"]
-
-
-def test_sign_twice_is_invalid_transition(client, full, report):
-    body = {"signed_file_url": "https://files/a.pdf"}
-    client.post(rurl(report, "/sign"), headers=full, json=body)
-    r = client.post(rurl(report, "/sign"), headers=full, json=body)
-    assert r.status_code == 409 and err(r)["code"] == "INVALID_TRANSITION"
-
-
-def test_signed_report_is_locked(client, full, report):
-    client.post(rurl(report, "/sign"), headers=full, json={"signed_file_url": "https://files/a.pdf"})
-    r = client.put(rurl(report), headers=full, json={"conclusion": "sửa"})
-    assert r.status_code == 409 and err(r)["code"] == "INSPECTION_LOCKED"
-    r = client.delete(rurl(report), headers=full)
-    assert r.status_code == 409 and err(r)["code"] == "INSPECTION_LOCKED"
-
-
-def test_draft_report_is_editable(client, full, report):
-    r = client.put(rurl(report), headers=full, json={"conclusion": "Kết luận mới"})
+    assert r.status_code == 201 and r.json()["data"]["status"] == "DRAFT"
+    rid = r.json()["data"]["inspection_report_id"]
+    r = client.put(f"{API}/inspection-reports/{rid}", headers=full, json={"conclusion": "Kết luận mới"})
     assert r.status_code == 200 and r.json()["data"]["conclusion"] == "Kết luận mới"
-
-
-def test_send_report(client, full, notifier, report):
-    r = client.post(rurl(report, "/send"), headers=full)
-    assert r.status_code == 409 and err(r)["code"] == "INVALID_TRANSITION"  # chưa ký
-
-    client.post(rurl(report, "/sign"), headers=full, json={"signed_file_url": "https://files/a.pdf"})
-    r = client.post(rurl(report, "/send"), headers=full)
-    assert r.status_code == 200 and r.json()["data"]["status"] == "SENT"
-    call = notifier.calls[-1]
-    assert call["event"] == "REPORT_SENT" and call["roles"] == ["FACILITY_OWNER"]
-    assert call["payload"]["facility_id"] == 1
-
-    assert client.post(rurl(report, "/send"), headers=full).status_code == 409
-
-
-def test_sign_and_send_need_write_permission(client, headers, report):
-    read_only = headers("inspection:read")
-    assert client.post(rurl(report, "/sign"), headers=read_only,
-                       json={"signed_file_url": "https://files/a.pdf"}).status_code == 403
-    assert client.post(rurl(report, "/send"), headers=read_only).status_code == 403

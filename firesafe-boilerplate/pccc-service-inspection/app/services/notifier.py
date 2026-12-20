@@ -18,7 +18,8 @@ PLAN_APPROVED = "PLAN_APPROVED"                           # -> INSPECTOR
 PLAN_CANCELLED = "PLAN_CANCELLED"                         # -> INSPECTOR
 # Luồng kiểm tra của Công an
 INSPECTION_COMPLETED = "INSPECTION_COMPLETED"             # -> MANAGER
-REPORT_SENT = "REPORT_SENT"                               # -> FACILITY_OWNER
+REPORT_REFUSED = "REPORT_REFUSED"                         # -> MANAGER (cơ sở từ chối ký)
+REPORT_SENT = "REPORT_SENT"                               # -> FACILITY_OWNER và MANAGER (bản sao)
 
 
 class LoggingNotifier:

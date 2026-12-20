@@ -76,10 +76,12 @@ def make_template(app):
             db.add(tpl)
             db.flush()
             item_ids = []
-            for order, (content, critical, evidence) in enumerate(items, start=1):
+            for order, spec in enumerate(items, start=1):
+                content, critical, evidence = spec[:3]
+                code = spec[3] if len(spec) > 3 else None  # mã tiêu chí để đối chiếu
                 it = InspectionTemplateItem(
                     template_id=tpl.template_id, order_no=order, content=content,
-                    is_critical=critical, require_evidence=evidence,
+                    item_code=code, is_critical=critical, require_evidence=evidence,
                 )
                 db.add(it)
                 db.flush()
@@ -105,8 +107,8 @@ def make_parent(client, full):
 @pytest.fixture()
 def make_self(client, full, make_parent):
     """Tạo cha + phiếu tự kiểm tra, trả về inspection_id (cũng là khóa của phiếu)."""
-    def _make(template_id, facility_id=1, code=None):
-        iid = make_parent("SELF", facility_id)
+    def _make(template_id, facility_id=1, code=None, inspection_date="2026-12-01"):
+        iid = make_parent("SELF", facility_id, inspection_date)
         r = client.post(f"{API}/self-inspections", headers=full, json={
             "inspection_id": iid, "code": code or f"TKT-{iid}",
             "template_id": template_id, "inspector_user_id": 7, "period": "2026-Q4",
@@ -228,3 +230,53 @@ def add_member(client, full):
         return client.post(f"{API}/inspection-team-members", headers=full, json={
             "official_inspection_id": iid, "user_id": user_id, "role": role})
     return _add
+
+
+# --------------------------------------------- đối chiếu, dự thảo và ký biên bản (UC06.05-06.09)
+# (nội dung, trọng yếu, cần ảnh, mã tiêu chí) - cùng mã ở mẫu tự kiểm tra và mẫu Công an
+COMPARE_ITEMS = (
+    ("Lối thoát nạn thông thoáng", False, False, "C1"),
+    ("Bình chữa cháy còn hạn kiểm định", True, False, "C2"),
+    ("Có bảng nội quy PCCC", False, False, "C3"),
+)
+
+
+@pytest.fixture()
+def make_submitted_self(client, full, make_template, make_self, answer):
+    """Phiếu tự kiểm tra đã trả lời đủ (và đã nộp nếu submit=True). Trả về inspection_id."""
+    def _make(facility_id=1, results=("PASS", "PASS", "PASS"), items=COMPARE_ITEMS,
+              inspection_date="2026-12-01", submit=True):
+        tpl = make_template(kind="SELF", items=items)
+        iid = make_self(tpl["template_id"], facility_id=facility_id,
+                        inspection_date=inspection_date)
+        for item_id, result in zip(tpl["item_ids"], results):
+            extra = ({"finding": "Cơ sở tự phát hiện", "remediation_deadline": "2027-01-31"}
+                     if result == "FAIL" else {})
+            assert answer(iid, item_id, result, **extra).status_code == 201
+        if submit:
+            r = client.post(f"{API}/self-inspections/{iid}/submit", headers=full)
+            assert r.status_code == 200, r.json()
+        return iid
+    return _make
+
+
+@pytest.fixture()
+def make_completed_official(client, full, make_template, make_official, add_member, answer):
+    """Cuộc kiểm tra của Công an đã COMPLETED (không thuộc kế hoạch). Trả về {"iid", "tpl"}."""
+    def _make(facility_id=1, results=("PASS", "FAIL", "PASS"), items=COMPARE_ITEMS,
+              overall="FAIL"):
+        tpl = make_template(kind="OFFICIAL", items=items)
+        iid = make_official(template_id=tpl["template_id"], facility_id=facility_id)
+        assert add_member(iid, 5, "LEADER").status_code == 201
+        assert add_member(iid, 6, "MEMBER").status_code == 201
+        r = client.post(f"{API}/official-inspections/{iid}/start", headers=full)
+        assert r.status_code == 200, r.json()
+        for item_id, result in zip(tpl["item_ids"], results):
+            extra = ({"finding": "Thiếu thiết bị", "recommendation": "Bổ sung ngay"}
+                     if result == "FAIL" else {})
+            assert answer(iid, item_id, result, **extra).status_code == 201
+        r = client.post(f"{API}/official-inspections/{iid}/complete", headers=full,
+                        json={"overall_result": overall})
+        assert r.status_code == 200, r.json()
+        return {"iid": iid, "tpl": tpl}
+    return _make

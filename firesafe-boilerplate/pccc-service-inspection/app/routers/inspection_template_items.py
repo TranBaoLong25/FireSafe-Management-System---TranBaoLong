@@ -22,13 +22,14 @@ router = APIRouter(prefix="/inspection-template-items", tags=["Tiêu chí mẫu 
 def list_template_items(
     params: ListParams = Depends(),
     template_id: Optional[int] = None,
+    item_code: Optional[str] = None,
     group_name: Optional[str] = None,
     is_critical: Optional[bool] = None,
     answer_type: Optional[AnswerType] = None,
     db: Session = Depends(get_db),
 ):
     return params.run(InspectionTemplateItemService, db, template_id=template_id,
-                      group_name=group_name, is_critical=is_critical, answer_type=answer_type)
+                      item_code=item_code, group_name=group_name, is_critical=is_critical, answer_type=answer_type)
 
 
 add_crud_routes(router, InspectionTemplateItemService, read=READ, write=WRITE,

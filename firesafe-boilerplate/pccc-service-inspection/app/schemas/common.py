@@ -20,7 +20,12 @@ PlanFacilityStatus = Literal["NOT_STARTED", "ASSIGNED", "INSPECTED", "CANCELLED"
 OfficialType = Literal["PERIODIC", "UNEXPECTED", "PLANNED", "AFTER_INCIDENT"]
 TeamRole = Literal["LEADER", "MEMBER", "SECRETARY"]
 ItemResult = Literal["PASS", "FAIL", "NOT_APPLICABLE"]
-ReportStatus = Literal["DRAFT", "SIGNED", "SENT"]
+ReportStatus = Literal["DRAFT", "PARTIALLY_SIGNED", "SIGNED", "REFUSED", "SENT"]
+SignerRole = Literal["OFFICER", "FACILITY"]
+SignatureDecision = Literal["SIGNED", "REFUSED"]
+ComparisonStatus = Literal[
+    "MATCH", "SELF_PASS_OFFICIAL_FAIL", "SELF_FAIL_OFFICIAL_PASS", "OTHER_DIFFERENCE", "NO_SELF_RESULT"
+]
 
 # ---- Chuỗi có giới hạn độ dài (khớp độ dài cột) ---------------------------
 Str50 = Annotated[str, StringConstraints(max_length=50)]

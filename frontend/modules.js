@@ -2,4 +2,5 @@
 import "./shared/js/home.js";       // Trang chủ (dùng chung)
 import "./incident-gis/pages.js";   // FE incident-gis – Trần Bảo Long
 import "./facility/pages.js";        // FE facility – Huỳnh Trần Duy
-import "./equipment/pages.js";    // FE equipment – Phạm Ngọc Dưỡng
+import "./equipment/pages.js";    // FE equipment – Phạm Ngọc Dưỡng 
+import "./inspection/pages.js";   // inspection – Lê Văn Long

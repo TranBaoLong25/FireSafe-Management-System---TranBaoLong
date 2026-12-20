@@ -9,6 +9,7 @@ class InspectionTemplateItem(Base):
     __tablename__ = 'inspection_template_items'
     __table_args__ = (
         UniqueConstraint('template_id', 'order_no', name='uq_template_item_order'),
+        UniqueConstraint('template_id', 'item_code', name='uq_template_item_code'),
     )
 
     template_item_id = Column(Integer, primary_key=True, autoincrement=True)
@@ -21,6 +22,10 @@ class InspectionTemplateItem(Base):
     )
 
     order_no = Column(Integer, nullable=False)
+
+    # Mã tiêu chí dùng để ghép tiêu chí của mẫu Công an với mẫu tự kiểm tra (UC06.05).
+    # Không có mã thì ghép theo nội dung tiêu chí.
+    item_code = Column(String(50), nullable=True)
     content = Column(Text, nullable=False)
     group_name = Column(String(150), nullable=True)
     legal_basis = Column(Text, nullable=True)

@@ -6,6 +6,7 @@ from app.models import (
 
 from . import notifier
 from .base_service import BaseService, to_dict, utcnow
+from .comparison import compare
 from .inspection_service import apply_parent_filters
 
 
@@ -113,6 +114,11 @@ class OfficialInspectionService(BaseService):
             return
         if all(f.status in ("INSPECTED", "CANCELLED") for f in plan.facilities):
             plan.status = "COMPLETED"
+
+    @classmethod
+    def comparison(cls, db, pk: int, self_inspection_id=None):
+        """Đối chiếu kết quả với phiếu tự kiểm tra của cơ sở (UC06.05)."""
+        return compare(db, cls._get_or_404(db, pk), self_inspection_id)
 
     @classmethod
     def start(cls, db, pk: int):

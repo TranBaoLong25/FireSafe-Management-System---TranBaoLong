@@ -9,6 +9,7 @@ from .inspection_team_member import InspectionTeamMemberOut
 from .inspection_template import InspectionTemplateOut
 from .inspection_template_item import InspectionTemplateItemOut
 from .official_inspection import OfficialInspectionOut
+from .report_signature import InspectionReportSignatureOut
 from .self_inspection import SelfInspectionOut
 
 
@@ -34,3 +35,7 @@ class OfficialInspectionDetail(OfficialInspectionOut):
     inspection: Optional[InspectionOut] = None
     team_members: list[InspectionTeamMemberOut] = []
     report: Optional[InspectionReportOut] = None
+
+
+class InspectionReportDetail(InspectionReportOut):
+    signatures: list[InspectionReportSignatureOut] = []
