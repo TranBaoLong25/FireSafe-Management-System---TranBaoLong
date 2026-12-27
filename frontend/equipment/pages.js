@@ -1,8 +1,10 @@
 // FE service equipment – T7-06, T7-07 (Phạm Ngọc Dưỡng): UC04 Quản lý điều kiện an toàn PCCC.
 //   /equipment : Thiết bị | Lịch sử bảo dưỡng | Giấy kiểm định
 //   /safety    : Điều kiện an toàn (đánh giá đạt / không đạt) | Nguồn nước | Sắp tới hạn bảo dưỡng
+// Tuần 8: thanh cảnh báo bảo dưỡng ở đầu hai trang, nhãn "Quá hạn / Còn N ngày" trong bảng thiết bị,
+//         ô số liệu trên trang chủ; sửa lỗi khi ghép giao diện (danh sách cơ sở trống hoặc quá 100 cơ sở).
 import { api, can } from "../shared/js/api.js";
-import { page } from "../shared/js/router.js";
+import { page, go } from "../shared/js/router.js";
 import { h, dataTable, filterBar, formDialog, fmtDate, fmtMoney, toast, errorText } from "../shared/js/ui.js";
 
 const G = "Thiết bị";
@@ -68,13 +70,15 @@ function infoDialog(title, ...content) {
 }
 
 // Nhóm nút chuyển nội dung trong một trang
-function tabs(defs) {
+function tabs(defs, initial) {
   const list = defs.filter((d) => d.show !== false);
   if (!list.length) return h("div", { class: "empty" }, "Bạn không có quyền xem nội dung này.");
   const body = h("div"), btns = list.map((d) => h("button", { class: "btn", type: "button", onclick: () => open(d) }, d.label));
   const open = (d) => { btns.forEach((b, i) => { b.className = list[i] === d ? "btn pri" : "btn"; }); body.replaceChildren(d.build()); };
-  open(list[0]);
-  return h("div", {}, h("div", { class: "row", style: "margin-bottom:14px" }, btns), body);
+  open(list.find((d) => d.label === initial) || list[0]);
+  const el = h("div", {}, h("div", { class: "row", style: "margin-bottom:14px" }, btns), body);
+  el.show = (label) => { const d = list.find((x) => x.label === label); if (d) open(d); };
+  return el;
 }
 
 /* ---------- Tra cứu: cơ sở (service facility), loại thiết bị, mã thiết bị ---------- */
@@ -82,8 +86,16 @@ let FAC = null;                 // danh sách chọn cơ sở, null nếu không
 const facCache = new Map();
 async function facilityOptions() {
   if (!can("facility:read")) return null;
-  try { return (await api("/facilities", { query: { limit: 100 } })).data.map((f) => [f.facility_id, `${f.code} – ${f.name}`]); }
-  catch { return null; }
+  try {
+    const rows = [];
+    for (let p = 1; p <= 20; p++) { // API cơ sở giới hạn 100 dòng mỗi trang: đọc hết các trang
+      const r = await api("/facilities", { query: { page: p, limit: 100 } });
+      rows.push(...r.data);
+      if (!r.data.length || rows.length >= (r.meta?.total ?? 0)) break;
+    }
+    // Chưa có cơ sở nào: dùng ô nhập mã cơ sở thay vì ô chọn trống (không thể tạo thiết bị)
+    return rows.length ? rows.map((f) => [f.facility_id, `${f.code} – ${f.name}`]) : null;
+  } catch { return null; }
 }
 function facilityName(id) {
   const el = h("span", {}, "Cơ sở #" + id);
@@ -118,6 +130,44 @@ async function withEquipmentId(filters, limit) {
   if (!equipment_code) return rest;
   const id = await idByCode(equipment_code);
   return id == null ? null : { ...rest, equipment_id: id };
+}
+
+/* ---------- Cảnh báo bảo dưỡng (UC04): thiết bị quá hạn hoặc sắp tới hạn ---------- */
+const WARN_DAYS = 30; // cùng số ngày mặc định ALERT_MAINTENANCE_DAYS của backend
+let refreshAlert = () => {}; // gọi sau khi đổi dữ liệu thiết bị để thanh cảnh báo đếm lại
+let wantDueTab = false;      // bấm "Xem danh sách" ở /equipment thì /safety mở sẵn tab Sắp tới hạn
+
+// Nhãn cạnh ngày bảo dưỡng kế tiếp. Chỉ thiết bị đang hoạt động (giống tác vụ cảnh báo của backend).
+function dueBadge(dateStr, status) {
+  const n = status === "ACTIVE" ? daysUntil(dateStr) : null;
+  if (n === null || n > WARN_DAYS) return null;
+  return n < 0 ? tag(`Quá hạn ${-n} ngày`, "bad") : tag(n === 0 ? "Đến hạn hôm nay" : `Còn ${n} ngày`, "warn");
+}
+
+async function loadAlert(box, onView) {
+  if (!can("equipment:read")) { box.replaceChildren(); return; }
+  try {
+    const r = await api("/equipment/due-maintenance", { query: { days: WARN_DAYS, status: "ACTIVE", page: 1, limit: 100 } });
+    const rows = r.data, total = r.meta?.total ?? rows.length;
+    const over = rows.filter((x) => x.state === "OVERDUE").length;
+    const capped = over === rows.length && total > rows.length; // quá 100 thiết bị quá hạn: chỉ đếm được tới 100
+    const soon = capped ? 0 : Math.max(total - over, 0);
+    const parts = [];
+    if (over) parts.push(`${over}${capped ? "+" : ""} thiết bị đã quá hạn bảo dưỡng`);
+    if (soon) parts.push(`${soon} thiết bị sắp tới hạn trong ${WARN_DAYS} ngày tới`);
+    const tone = over ? "bad" : soon ? "warn" : "ok";
+    box.replaceChildren(h("div", { class: "row", role: over ? "alert" : "status",
+      style: `margin-bottom:14px;padding:10px 14px;border-radius:10px;font-weight:600;background:var(--${tone}-bg);color:var(--${tone})` },
+    h("span", {}, (parts.length ? "⚠ " : "✓ ") + (parts.join(" · ") || `Không có thiết bị nào tới hạn bảo dưỡng trong ${WARN_DAYS} ngày tới`)),
+    h("span", { class: "sp" }), parts.length && onView ? h("button", { class: "btn sm", type: "button", onclick: onView }, "Xem danh sách") : null));
+  } catch { box.replaceChildren(); } // không tải được cảnh báo thì ẩn, không chặn phần còn lại của trang
+}
+
+function alertBanner(onView) {
+  const box = h("div");
+  refreshAlert = () => loadAlert(box, onView);
+  refreshAlert();
+  return box;
 }
 
 /* ======================= TRANG 1: /equipment ======================= */
@@ -161,7 +211,7 @@ function equipmentTab() {
   let filters = {}, table;
   const add = () => formDialog("Thêm thiết bị", equipmentFields(false), async (v) => {
     await api("/equipment", { method: "POST", body: intFields(v, ["equipment_type_id", "facility_id"]) });
-    toast("Đã thêm thiết bị"); table.reload();
+    toast("Đã thêm thiết bị"); table.reload(); refreshAlert();
   });
   const addType = () => formDialog("Thêm loại thiết bị", [
     { name: "code", label: "Mã loại", required: true }, { name: "category", label: "Nhóm hạng mục", options: opts(GROUPS), required: true },
@@ -171,16 +221,18 @@ function equipmentTab() {
   const edit = (r) => { const fs = equipmentFields(true, r);
     formDialog("Sửa thiết bị " + r.code, fs, async (v) => {
       await api("/equipment/" + r.equipment_id, { method: "PATCH", body: intFields(withClears(v, fs, r), ["equipment_type_id"]) });
-      toast("Đã cập nhật thiết bị"); table.reload();
+      toast("Đã cập nhật thiết bị"); table.reload(); refreshAlert();
     }); };
   const status = (r) => formDialog("Tình trạng của " + r.code, [{ name: "status", label: "Tình trạng", options: opts(L.status), required: true, value: r.status }],
-    async (v) => { await api(`/equipment/${r.equipment_id}/status`, { method: "PATCH", body: { status: v.status } }); toast("Đã đổi tình trạng"); table.reload(); }, "Cập nhật");
+    async (v) => { await api(`/equipment/${r.equipment_id}/status`, { method: "PATCH", body: { status: v.status } }); toast("Đã đổi tình trạng"); table.reload(); refreshAlert(); }, "Cập nhật");
   table = dataTable({
     columns: [
       { title: "Mã", render: (r) => h("b", { style: "white-space:nowrap" }, r.code) }, { title: "Tên thiết bị", key: "name" },
       { title: "Loại", render: (r) => typeName(r.equipment_type_id) }, { title: "Cơ sở", render: (r) => facilityName(r.facility_id) },
       { title: "Vị trí", render: (r) => r.location_description || "—" }, { title: "Tình trạng", render: (r) => stTag(r.status, L.status) },
-      { title: "Bảo dưỡng kế tiếp", render: (r) => (r.next_maintenance_date ? fmtDate(r.next_maintenance_date) : "—") },
+      { title: "Bảo dưỡng kế tiếp", render: (r) => (r.next_maintenance_date
+        ? h("div", { style: "display:flex;gap:6px;align-items:center;flex-wrap:wrap" }, h("span", { style: "white-space:nowrap" }, fmtDate(r.next_maintenance_date)), dueBadge(r.next_maintenance_date, r.status))
+        : "—") },
       { title: "", render: (r) => h("div", { class: "row", style: "flex-wrap:nowrap" }, smBtn("Chi tiết", () => showEquipment(r)),
         can("equipment:write") ? smBtn("Sửa", () => edit(r)) : null,
         can("equipment:update_status") ? smBtn("Đổi tình trạng", () => status(r)) : null) },
@@ -213,7 +265,7 @@ function maintenanceTab() {
     if (id == null) throw new Error(`Không tìm thấy thiết bị có mã "${v.equipment_code}"`);
     delete v.equipment_code;
     await api("/equipment-maintenances", { method: "POST", body: { equipment_id: id, ...v } });
-    toast("Đã ghi bảo dưỡng, ngày bảo dưỡng kế tiếp được cập nhật"); table.reload();
+    toast("Đã ghi bảo dưỡng, ngày bảo dưỡng kế tiếp được cập nhật"); table.reload(); refreshAlert();
   });
   table = dataTable({
     columns: [
@@ -298,9 +350,11 @@ function certificateTab() {
 
 page({
   path: "/equipment", title: "Thiết bị, bảo dưỡng", menu: "Thiết bị, bảo dưỡng", group: G, perm: "equipment:read",
+  kpi: { label: "Thiết bị quá hạn / sắp tới hạn bảo dưỡng", path: "/equipment/due-maintenance", query: { days: WARN_DAYS, status: "ACTIVE" } },
   async render(view) {
     [FAC] = await Promise.all([facilityOptions(), loadTypes()]);
     view.replaceChildren(h("div", { class: "card" }, head("Thiết bị PCCC"),
+      alertBanner(() => { wantDueTab = true; go("/safety"); }),
       tabs([{ label: "Thiết bị", build: equipmentTab }, { label: "Lịch sử bảo dưỡng", build: maintenanceTab }, { label: "Giấy kiểm định", build: certificateTab }])));
   },
 });
@@ -396,7 +450,7 @@ function waterTab() {
 }
 
 function dueTab() {
-  let filters = { days: 30 }, table;
+  let filters = { days: WARN_DAYS, status: "ACTIVE" }, table; // mặc định như thanh cảnh báo: chỉ thiết bị đang hoạt động
   table = dataTable({
     columns: [
       { title: "Mã", render: (r) => h("b", { style: "white-space:nowrap" }, r.code) }, { title: "Tên thiết bị", key: "name" },
@@ -410,16 +464,19 @@ function dueTab() {
   return h("div", {},
     filterBar([{ name: "days", label: "Xem trước (ngày)", type: "number", min: 0, value: 30 },
       { name: "include_overdue", label: "Thiết bị đã quá hạn", options: [["true", "Có"], ["false", "Không"]], empty: "Có (mặc định)" },
-      facField({ required: false, empty: "— Tất cả —" }), { name: "status", label: "Tình trạng", options: opts(L.status) }],
-    (v) => { filters = { days: 30, ...v }; table.reload(1); }), table);
+      facField({ required: false, empty: "— Tất cả —" }), { name: "status", label: "Tình trạng", options: opts(L.status), value: "ACTIVE", empty: "— Tất cả —" }],
+    // "Xóa lọc" gửi {} và đưa các ô về mặc định (Đang hoạt động): bộ lọc phải theo mặc định đó
+    (v) => { filters = Object.keys(v).length ? { days: WARN_DAYS, ...v } : { days: WARN_DAYS, status: "ACTIVE" }; table.reload(1); }), table);
 }
 
 page({
   path: "/safety", title: "Điều kiện an toàn, nguồn nước", menu: "Điều kiện an toàn, nguồn nước", group: G, perm: ["safety:read", "equipment:read"],
   async render(view) {
     [FAC] = await Promise.all([facilityOptions(), loadTypes()]);
-    view.replaceChildren(h("div", { class: "card" }, head("An toàn PCCC và nguồn nước"),
-      tabs([{ label: "Điều kiện an toàn", build: assessmentTab, show: can("safety:read") }, { label: "Nguồn nước", build: waterTab, show: can("safety:read") },
-        { label: "Sắp tới hạn bảo dưỡng", build: dueTab, show: can("equipment:read") }])));
+    const DUE = "Sắp tới hạn bảo dưỡng";
+    const t = tabs([{ label: "Điều kiện an toàn", build: assessmentTab, show: can("safety:read") }, { label: "Nguồn nước", build: waterTab, show: can("safety:read") },
+      { label: DUE, build: dueTab, show: can("equipment:read") }], wantDueTab ? DUE : undefined);
+    wantDueTab = false;
+    view.replaceChildren(h("div", { class: "card" }, head("An toàn PCCC và nguồn nước"), alertBanner(() => t.show(DUE)), t));
   },
 });
