@@ -5,7 +5,8 @@
 //         ô số liệu trên trang chủ; sửa lỗi khi ghép giao diện (danh sách cơ sở trống hoặc quá 100 cơ sở).
 import { api, can } from "../shared/js/api.js";
 import { page, go } from "../shared/js/router.js";
-import { h, dataTable, filterBar, formDialog, fmtDate, fmtMoney, toast, errorText } from "../shared/js/ui.js";
+import { h, badge, head, kv, simpleTable, actions, dataTable, filterBar, formDialog, fmtDate, fmtDateTime, fmtMoney, toast, errorText } from "../shared/js/ui.js";
+import { facilityOptions, facilityName, facilityTypeOptions } from "../shared/js/lookup.js";
 
 const G = "Thiết bị";
 
@@ -29,22 +30,15 @@ const TONE = {
   NEEDS_REPLACEMENT: "warn", LIMITED: "warn", DUE_SOON: "warn", INCOMPLETE: "warn",
 };
 const tag = (text, tone = "") => h("span", { class: "badge " + tone }, text);
-const stTag = (code, labels) => tag(labels[code] || code, TONE[code]);
+const stTag = (code, labels) => badge(code, labels, TONE[code] ?? "");
 const link = (url, text) => (url && /^https?:\/\//i.test(url) ? h("a", { href: url, target: "_blank", rel: "noopener noreferrer" }, text) : url || "—");
 
 /* ---------- Dùng chung trong file ---------- */
-const head = (title, ...right) => h("div", { class: "row", style: "margin-bottom:12px" }, h("h2", { style: "margin:0" }, title), h("span", { class: "sp" }), ...right);
-const kv = (pairs) => h("dl", { class: "kv" }, pairs.flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v ?? "—")]));
 const addBtn = (text, onclick) => h("button", { class: "btn pri", type: "button", onclick }, text);
 const smBtn = (text, onclick) => h("button", { class: "btn sm", type: "button", onclick }, text);
 const intFields = (v, keys) => { for (const k of keys) if (v[k] !== undefined && v[k] !== null) v[k] = Number(v[k]); return v; };
 // formDialog bỏ qua ô trống; khi SỬA, ô tùy chọn bị xóa trắng thì gửi null để xóa giá trị cũ
 const withClears = (v, fields, init) => { for (const f of fields) if (!f.required && init[f.name] != null && v[f.name] === undefined) v[f.name] = null; return v; };
-const utcDateTime = (s) => { // backend lưu giờ UTC không kèm múi giờ
-  if (!s) return "—";
-  const d = new Date(/[zZ]$|[+-]\d\d:?\d\d$/.test(s) ? s : s + "Z");
-  return isNaN(d) ? String(s) : d.toLocaleString("vi-VN");
-};
 function daysUntil(dateStr) {
   if (!dateStr) return null;
   const [y, m, d] = String(dateStr).slice(0, 10).split("-").map(Number);
@@ -53,13 +47,6 @@ function daysUntil(dateStr) {
 }
 const daysText = (n) => (n === null ? "" : n < 0 ? `quá ${-n} ngày` : n === 0 ? "hôm nay" : `còn ${n} ngày`);
 const emptyPage = (limit) => ({ data: [], meta: { page: 1, limit, total: 0 } });
-
-function simpleTable(columns, rows, empty) {
-  if (!rows.length) return h("div", { class: "empty" }, empty);
-  return h("div", { class: "tbox" }, h("table", { class: "t" },
-    h("thead", {}, h("tr", {}, columns.map((c) => h("th", { scope: "col" }, c.title)))),
-    h("tbody", {}, rows.map((r) => h("tr", {}, columns.map((c) => h("td", {}, c.render(r))))))));
-}
 
 function infoDialog(title, ...content) {
   const dlg = h("dialog", { "aria-label": title }, h("div", { class: "dh" }, title), h("div", { class: "db" }, content),
@@ -82,28 +69,7 @@ function tabs(defs, initial) {
 }
 
 /* ---------- Tra cứu: cơ sở (service facility), loại thiết bị, mã thiết bị ---------- */
-let FAC = null;                 // danh sách chọn cơ sở, null nếu không có quyền facility:read
-const facCache = new Map();
-async function facilityOptions() {
-  if (!can("facility:read")) return null;
-  try {
-    const rows = [];
-    for (let p = 1; p <= 20; p++) { // API cơ sở giới hạn 100 dòng mỗi trang: đọc hết các trang
-      const r = await api("/facilities", { query: { page: p, limit: 100 } });
-      rows.push(...r.data);
-      if (!r.data.length || rows.length >= (r.meta?.total ?? 0)) break;
-    }
-    // Chưa có cơ sở nào: dùng ô nhập mã cơ sở thay vì ô chọn trống (không thể tạo thiết bị)
-    return rows.length ? rows.map((f) => [f.facility_id, `${f.code} – ${f.name}`]) : null;
-  } catch { return null; }
-}
-function facilityName(id) {
-  const el = h("span", {}, "Cơ sở #" + id);
-  if (id == null || !can("facility:read")) return el;
-  if (!facCache.has(id)) facCache.set(id, api("/facilities/" + id).then((r) => r.data.name).catch(() => null));
-  facCache.get(id).then((n) => { if (n) el.textContent = n; });
-  return el;
-}
+let FAC = null, FTYPES = null; // danh sách chọn cơ sở / loại hình cơ sở; null nếu không có quyền facility:read
 const facField = (extra = {}) => (FAC ? { name: "facility_id", label: "Cơ sở", options: FAC, ...extra }
   : { name: "facility_id", label: "Mã cơ sở (ID)", type: "number", min: 1, ...extra });
 
@@ -233,11 +199,11 @@ function equipmentTab() {
       { title: "Bảo dưỡng kế tiếp", render: (r) => (r.next_maintenance_date
         ? h("div", { style: "display:flex;gap:6px;align-items:center;flex-wrap:wrap" }, h("span", { style: "white-space:nowrap" }, fmtDate(r.next_maintenance_date)), dueBadge(r.next_maintenance_date, r.status))
         : "—") },
-      { title: "", render: (r) => h("div", { class: "row", style: "flex-wrap:nowrap" }, smBtn("Chi tiết", () => showEquipment(r)),
-        can("equipment:write") ? smBtn("Sửa", () => edit(r)) : null,
+      { title: "", render: (r) => actions(can("equipment:write") ? smBtn("Sửa", () => edit(r)) : null,
         can("equipment:update_status") ? smBtn("Đổi tình trạng", () => status(r)) : null) },
     ],
     load: (p) => api("/equipment", { query: { ...filters, page: p, limit: 20 } }),
+    onRow: (r) => showEquipment(r),
     empty: "Chưa có thiết bị nào",
   });
   return h("div", {},
@@ -372,8 +338,8 @@ function assessmentTab() {
         h("div", { class: "row", style: "margin-bottom:12px" }, h("b", {}, "Kết luận chung:"), stTag(d.overall_result, L.overall),
           h("span", { class: "sp" }), h("span", {}, `Đạt ${c.passed} · Không đạt ${c.failed} · Chưa đánh giá ${c.not_assessed} · Tổng ${c.total}`)),
         simpleTable([
-          { title: "Mã", render: (i) => h("b", { style: "white-space:nowrap" }, i.code) }, { title: "Điều kiện an toàn", render: (i) => i.name }, { title: "Nhóm", render: (i) => i.category },
-          { title: "Kết quả", render: (i) => stTag(i.compliance_status, L.comp) }, { title: "Đánh giá lúc", render: (i) => utcDateTime(i.assessed_at) },
+          { title: "Mã", render: (i) => h("b", { style: "white-space:nowrap" }, i.code) }, { title: "Điều kiện an toàn", render: (i) => i.name }, { title: "Nhóm", render: (i) => GROUPS[i.category] || i.category },
+          { title: "Kết quả", render: (i) => stTag(i.compliance_status, L.comp) }, { title: "Đánh giá lúc", render: (i) => fmtDateTime(i.assessed_at) },
           { title: "Ghi chú", render: (i) => i.note || "—" }, { title: "Minh chứng", render: (i) => link(i.evidence_url, "Mở") },
           { title: "", render: (i) => (can("safety:write") ? h("div", { class: "row", style: "flex-wrap:nowrap" },
             smBtn("Đạt", () => assess(i, "PASS")), smBtn("Không đạt", () => assess(i, "FAIL"))) : "") },
@@ -400,7 +366,7 @@ function assessmentTab() {
 
   return h("div", {},
     h("div", { class: "row", style: "margin-bottom:12px" }, h("span", { class: "sp" }), can("safety:write") ? addBtn("+ Thêm điều kiện vào danh mục", addCondition) : null),
-    filterBar([facField({ required: false, empty: "— Chọn cơ sở —" }), { name: "facility_type_id", label: "Loại cơ sở (tuỳ chọn, ID)", type: "number", min: 1 }], (v) => {
+    filterBar([facField({ required: false, empty: "— Chọn cơ sở —" }), (FTYPES ? { name: "facility_type_id", label: "Loại hình cơ sở (tùy chọn)", options: FTYPES } : { name: "facility_type_id", label: "Mã loại hình cơ sở (tùy chọn)", type: "number", min: 1 })], (v) => {
       if (!v.facility_id) { cur = null; out.replaceChildren(h("div", { class: "empty" }, "Chọn cơ sở rồi bấm Lọc để xem kết quả đánh giá.")); return; }
       cur = { facility_id: Number(v.facility_id), facility_type_id: v.facility_type_id }; load();
     }), out);
@@ -472,7 +438,7 @@ function dueTab() {
 page({
   path: "/safety", title: "Điều kiện an toàn, nguồn nước", menu: "Điều kiện an toàn, nguồn nước", group: G, perm: ["safety:read", "equipment:read"],
   async render(view) {
-    [FAC] = await Promise.all([facilityOptions(), loadTypes()]);
+    [FAC, , FTYPES] = await Promise.all([facilityOptions(), loadTypes(), facilityTypeOptions()]);
     const DUE = "Sắp tới hạn bảo dưỡng";
     const t = tabs([{ label: "Điều kiện an toàn", build: assessmentTab, show: can("safety:read") }, { label: "Nguồn nước", build: waterTab, show: can("safety:read") },
       { label: DUE, build: dueTab, show: can("equipment:read") }], wantDueTab ? DUE : undefined);

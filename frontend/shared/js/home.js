@@ -1,6 +1,6 @@
 // Trang chủ dùng chung. Không ghi cứng chức năng của service nào: lối tắt và số liệu nhanh
 // tự lấy từ các trang mà từng service đã khai báo bằng page({...}).
-import { api, can, session } from "./api.js";
+import { api, session } from "./api.js";
 import { page, visiblePages } from "./router.js";
 import { h, fmtDate } from "./ui.js";
 
@@ -20,19 +20,20 @@ page({
       return h("a", { class: "kpi", href: "#" + p.path }, h("div", { class: "l" }, p.kpi.label), n);
     });
     const links = pages.map((p) => h("a", { class: "kpi", href: "#" + p.path }, h("div", { class: "l" }, p.group || "Chức năng"), h("b", {}, p.menu)));
-    view.replaceChildren(
+    const isAdmin = (u.roles || []).includes("ADMIN");
+    view.replaceChildren(...[
       h("div", { class: "card" }, h("h2", {}, `Xin chào, ${u.full_name || u.username}`),
         h("div", { class: "row" }, h("span", {}, "Vai trò: ", (u.roles || []).join(", ") || "—"), h("span", { class: "sp" }),
           h("span", { class: "badge info" }, "Hôm nay " + fmtDate(new Date())))),
       kpis.length ? h("div", { class: "card" }, h("h2", {}, "Số liệu nhanh"), h("div", { class: "grid" }, kpis)) : null,
       h("div", { class: "card" }, h("h2", {}, "Chức năng"),
         links.length ? h("div", { class: "grid" }, links) : h("div", { class: "empty" }, "Tài khoản chưa có quyền dùng chức năng nào. Liên hệ quản trị viên.")),
-      can("audit:read") ? healthCard() : null,
-    );
+      isAdmin ? healthCard() : null,
+    ].filter(Boolean)); // replaceChildren() in chữ "null" nếu để phần tử null
   },
 });
 
-// Tình trạng 5 service qua gateway (chỉ Admin / người có quyền xem nhật ký)
+// Tình trạng 5 service qua gateway (chỉ hiện cho Admin)
 function healthCard() {
   const rows = SERVICES.map(([svc, desc]) => {
     const st = h("span", { class: "badge" }, "đang kiểm tra");

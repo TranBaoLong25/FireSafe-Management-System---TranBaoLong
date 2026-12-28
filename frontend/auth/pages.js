@@ -1,7 +1,8 @@
 // FE service auth – Huỳnh Thúy Hằng (T6-03, T7-02, T7-12): người dùng, đơn vị, vai trò – quyền, danh mục dùng chung, nhật ký, đổi mật khẩu.
 import { api, can, logout } from "../shared/js/api.js";
 import { page, go } from "../shared/js/router.js";
-import { h, badge, dataTable, filterBar, formDialog, fmtDateTime, toast, errorText } from "../shared/js/ui.js";
+import { h, badge, head, kv, backLink, dataTable, filterBar, formDialog, fmtDateTime, toast, errorText } from "../shared/js/ui.js";
+import { fetchAll, unitOptions, userName } from "../shared/js/lookup.js";
 
 const G = "Quản trị";
 const USER_ST = [["ACTIVE", "Đang hoạt động"], ["INACTIVE", "Ngừng hoạt động"], ["LOCKED", "Bị khóa"]];
@@ -11,34 +12,9 @@ const SCOPE = [["UNIT", "Theo đơn vị"], ["FACILITY", "Theo cơ sở"]];
 const LEVELS = [["BO", "Bộ"], ["TINH", "Tỉnh / thành phố"], ["HUYEN", "Quận / huyện"], ["XA", "Phường / xã"]];
 const catName = (t) => (CAT_TYPES.find(([v]) => v === t) || [, t])[1];
 
-const head = (title, ...right) => h("div", { class: "row", style: "margin-bottom:12px" }, h("h2", { style: "margin:0" }, title), h("span", { class: "sp" }), ...right);
-const kv = (pairs) => h("dl", { class: "kv" }, pairs.flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v ?? "—")]));
 const btn = (text, onclick, cls = "btn") => h("button", { class: cls, type: "button", onclick }, text);
 
-// Lấy hết các trang của 1 danh sách (API giới hạn 100 dòng / trang) – dùng cho ô chọn
-async function fetchAll(path, query = {}) {
-  const out = [];
-  for (let p = 1; ; p++) {
-    const r = await api(path, { query: { ...query, page: p, limit: 100 } });
-    out.push(...r.data);
-    if (out.length >= (r.meta?.total ?? 0) || !r.data.length) return out;
-  }
-}
-async function unitOptions() {
-  if (!can("unit:read")) return null;
-  try { return (await fetchAll("/units")).map((u) => [u.unit_id, `${u.code} – ${u.name}`]); } catch { return null; }
-}
 const optName = (opts, id) => (id ? (opts?.find(([v]) => v === id)?.[1] ?? id) : "—");
-
-// Tên người dùng trong nhật ký (không có quyền user:read thì hiện mã)
-const userCache = new Map();
-function userName(id) {
-  const el = h("span", {}, id ? id.slice(0, 8) + "…" : "Hệ thống / không rõ");
-  if (!id || !can("user:read")) return el;
-  if (!userCache.has(id)) userCache.set(id, api("/users/" + id).then((r) => r.data.username).catch(() => null));
-  userCache.get(id).then((n) => { if (n) el.textContent = n; });
-  return el;
-}
 
 // ================= NGƯỜI DÙNG =================
 const userFields = (units, u = {}) => [
@@ -64,7 +40,7 @@ page({
         { title: "Email", key: "email" },
         { title: "Đơn vị", render: (r) => optName(units, r.unit_id) },
         { title: "Đăng nhập gần nhất", render: (r) => fmtDateTime(r.last_login_at) },
-        { title: "Trạng thái", render: (r) => badge(r.status) },
+        { title: "Trạng thái", render: (r) => badge(r.status, USER_ST) },
       ],
       load: (p) => api("/users", { query: { ...filters, page: p, limit: 20 } }),
       onRow: (r) => go("/users/" + r.user_id),
@@ -118,19 +94,27 @@ page({
       async (v) => { await api(`/users/${id}/roles`, { method: "POST", body: v }); toast("Đã gán vai trò"); loadRoles(); }, "Gán");
     };
 
-    view.replaceChildren(
+    view.replaceChildren(backLink("#/users", "Danh sách người dùng"),
       h("div", { class: "card" },
-        head(`${u.full_name} (${u.username})`, badge(u.status),
+        head(`${u.full_name} (${u.username})`, badge(u.status, USER_ST),
           can("user:write") && locked ? btn("Mở khóa", unlock) : null,
-          can("user:write") ? btn("Sửa", edit, "btn pri") : null),
+          can("user:write") ? btn("Sửa", edit) : null),
         kv([["Email", u.email], ["Số điện thoại", u.phone], ["Số CCCD", u.id_number], ["Đơn vị", optName(units, u.unit_id)],
           ["Đăng nhập gần nhất", fmtDateTime(u.last_login_at)], ["Số lần nhập sai", String(u.failed_login_count)],
           ["Khóa đến", fmtDateTime(u.locked_until)], ["Ngày tạo", fmtDateTime(u.created_at)]])),
-      h("div", { class: "card" }, head("Vai trò", can("role:write") ? btn("+ Gán vai trò", assign, "btn pri") : null), roleBox),
-      h("div", {}, btn("‹ Danh sách người dùng", () => go("/users"))));
+      h("div", { class: "card" }, head("Vai trò", can("role:write") ? btn("+ Gán vai trò", assign, "btn pri") : null), roleBox));
     await loadRoles();
   },
 });
+
+// Tên nhóm quyền, tên quyền bằng tiếng Việt (mã quyền vẫn hiện khi rê chuột)
+const MODULE_VI = { unit: "Đơn vị", user: "Người dùng", role: "Vai trò", permission: "Danh sách quyền", catalog: "Danh mục dùng chung", audit: "Nhật ký hoạt động",
+  resource: "Tài nguyên hệ thống", facility: "Cơ sở", dossier: "Hồ sơ, tài liệu PCCC", equipment: "Thiết bị PCCC", equipment_type: "Loại thiết bị", safety: "Điều kiện an toàn, nguồn nước",
+  checklist: "Mẫu phiếu kiểm tra", self_inspection: "Phiếu tự kiểm tra", inspection: "Kế hoạch, đợt kiểm tra", finding: "Tồn tại PCCC", remediation: "Kiến nghị khắc phục",
+  violation: "Vi phạm", penalty: "Quyết định xử phạt", incident: "Sự cố cháy nổ, CNCH", gis: "Bản đồ GIS", report: "Báo cáo, thống kê", alert_rule: "Quy tắc cảnh báo",
+  notification: "Thông báo" };
+const ACTION_NAME = { read: "Xem", write: "Thêm, sửa" };
+const permName = (p) => ACTION_NAME[p.action] || p.name || p.code;
 
 // ================= ĐƠN VỊ =================
 page({
@@ -193,14 +177,14 @@ page({
     async (v) => { await api("/roles/" + id, { method: "PUT", body: v }); toast("Đã lưu"); this.render(view, { id }); });
 
     let body;
-    if (!all) body = h("p", {}, own.join(", ") || "Chưa có quyền nào.");
+    if (!all) body = h("p", {}, own.join(", ") || "Chưa có quyền nào."); // không có quyền permission:read: chỉ có mã quyền
     else {
       const has = new Set(own);
       const byModule = Object.groupBy ? Object.groupBy(all, (p) => p.module) : all.reduce((m, p) => ((m[p.module] ||= []).push(p), m), {});
       const boxes = Object.entries(byModule).map(([mod, ps]) => h("fieldset", { style: "border:1px solid #e4e7ec;border-radius:8px;padding:8px 12px;margin:0 0 8px" },
-        h("legend", { style: "font-weight:600;padding:0 4px" }, mod),
-        ps.map((p) => h("label", { style: "display:inline-flex;gap:6px;align-items:center;margin:4px 16px 4px 0" },
-          h("input", { type: "checkbox", value: p.code, checked: has.has(p.code), disabled: !write }), h("span", { title: p.name }, p.code)))));
+        h("legend", { style: "font-weight:600;padding:0 4px" }, MODULE_VI[mod] || mod),
+        ps.map((p) => h("label", { style: "display:inline-flex;gap:6px;align-items:center;margin:4px 16px 4px 0", title: p.code },
+          h("input", { type: "checkbox", value: p.code, checked: has.has(p.code), disabled: !write }), h("span", {}, permName(p))))));
       const save = async (ev) => {
         const codes = [...view.querySelectorAll("fieldset input:checked")].map((i) => i.value);
         ev.target.disabled = true;
@@ -210,10 +194,9 @@ page({
       };
       body = h("div", {}, boxes, write ? h("div", { class: "row" }, h("span", { class: "sp" }), btn("Lưu quyền", save, "btn pri")) : null);
     }
-    view.replaceChildren(
+    view.replaceChildren(backLink("#/roles", "Danh sách vai trò"),
       h("div", { class: "card" }, head(`${role.code} – ${role.name}`, write ? btn("Sửa", edit) : null), h("p", {}, role.description || "")),
-      h("div", { class: "card" }, head(`Quyền (${own.length})`), body),
-      h("div", {}, btn("‹ Danh sách vai trò", () => go("/roles"))));
+      h("div", { class: "card" }, head(`Quyền (${own.length})`), body));
   },
 });
 
@@ -254,6 +237,7 @@ page({
 });
 
 // ================= NHẬT KÝ HOẠT ĐỘNG =================
+const RESOURCE_VI = { auth: "Đăng nhập", user: "Người dùng", role: "Vai trò" };
 const ACTIONS = ["LOGIN_SUCCESS", "LOGIN_FAILED", "LOGOUT", "PASSWORD_CHANGE", "USER_CREATE", "USER_UNLOCK", "ROLE_ASSIGN", "ROLE_REVOKE", "ROLE_PERMISSIONS_SET"];
 const ACTION_VI = { LOGIN_SUCCESS: "Đăng nhập", LOGIN_FAILED: "Đăng nhập sai", LOGOUT: "Đăng xuất", PASSWORD_CHANGE: "Đổi mật khẩu",
   USER_CREATE: "Thêm người dùng", USER_UNLOCK: "Mở khóa tài khoản", ROLE_ASSIGN: "Gán vai trò", ROLE_REVOKE: "Bỏ vai trò", ROLE_PERMISSIONS_SET: "Đặt quyền vai trò" };
@@ -265,7 +249,8 @@ page({
     const table = dataTable({
       columns: [{ title: "Thời gian", render: (r) => fmtDateTime(r.performed_at) }, { title: "Người thực hiện", render: (r) => userName(r.user_id) },
         { title: "Hành động", render: (r) => h("span", { class: "badge " + (r.action === "LOGIN_FAILED" ? "bad" : "") }, ACTION_VI[r.action] || r.action) },
-        { title: "Đối tượng", render: (r) => [r.resource_type, r.resource_id].filter(Boolean).join(": ") || "—" },
+        { title: "Đối tượng", render: (r) => (r.resource_type === "user" && r.resource_id ? ["Người dùng: ", userName(r.resource_id)]
+          : [RESOURCE_VI[r.resource_type] || r.resource_type, r.resource_id].filter(Boolean).join(": ") || "—") },
         { title: "Địa chỉ IP", key: "ip_address" }],
       load: (p) => api("/audit-logs", { query: { ...filters, page: p, limit: 20 } }),
     });

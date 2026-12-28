@@ -1,6 +1,6 @@
 // Dùng chung trong FE facility: nhãn tiếng Việt, huy hiệu, định dạng, hộp thoại và tải file có token.
 import { api, session } from "../shared/js/api.js";
-import { h, fmtDate } from "../shared/js/ui.js";
+import { h, fmtDate, fmtDateTime } from "../shared/js/ui.js";
 
 export const RISK = { low: "Thấp", medium: "Trung bình", high: "Cao" };
 export const FACILITY_STATUS = { active: "Hoạt động", suspended: "Tạm ngừng", closed: "Đã đóng" };
@@ -39,13 +39,6 @@ export const yesNo = (v) => (v ? "Có" : "Không");
 export const num = (v) => (v === null || v === undefined || v === "" ? null : Number(v));
 export const fmtNum = (v, unit = "") => (v == null || v === "" ? "—" : Number(v).toLocaleString("vi-VN") + unit);
 export const fmtSize = (b) => (b == null ? "—" : b < 1024 ? b + " B" : b < 1048576 ? (b / 1024).toFixed(1) + " KB" : (b / 1048576).toFixed(1) + " MB");
-
-/** Giờ từ server là UTC nhưng không có chữ Z, thêm vào để trình duyệt đổi đúng sang giờ máy. */
-export function fmtDateTime(v) {
-  if (!v) return "—";
-  const text = /[zZ]|[+-]\d\d:?\d\d$/.test(v) ? v : v + "Z";
-  return new Date(text).toLocaleString("vi-VN");
-}
 
 export function daysUntil(dateText) {
   const [y, m, d] = dateText.split("-").map(Number);
@@ -102,7 +95,7 @@ export function saveBlob(blob, fileName) {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
-export { fmtDate };
+export { fmtDate, fmtDateTime }; // định dạng ngày giờ dùng chung của cả hệ thống
 
 // ---- Tên theo mã (nhớ lại để khỏi gọi lặp) ----
 let typeCache;

@@ -4,7 +4,8 @@
 // Làm theo mẫu incident-gis/pages.js. API: /api/v1/... của pccc-service-inspection (docs: /docs/inspection/).
 import { api, can, session } from "../shared/js/api.js";
 import { page, go } from "../shared/js/router.js";
-import { h, dataTable, filterBar, formDialog, fmtDate, fmtDateTime, label, today, toast } from "../shared/js/ui.js";
+import { h, head, kv, simpleTable, dataTable, filterBar, formDialog, fmtDate, fmtDateTime, label, today, toast } from "../shared/js/ui.js";
+import { facilityOptions, facilityName } from "../shared/js/lookup.js";
 
 const G = "Kiểm tra";
 
@@ -46,8 +47,6 @@ const guard = (fn) => async (...a) => { try { return await fn(...a); } catch (e)
 const run = (fn) => async () => { try { await fn(); } catch (e) { toast(explain(e, "; "), true); } };
 
 // ---- Tiện ích nhỏ ----
-const head = (title, ...right) => h("div", { class: "row", style: "margin-bottom:12px" }, h("h2", { style: "margin:0" }, title), h("span", { class: "sp" }), ...right);
-const kv = (pairs) => h("dl", { class: "kv" }, pairs.flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v ?? "—")]));
 const day = (v) => (v ? String(v).slice(0, 10) : "");
 const btn = (text, onclick, kind = "") => h("button", { class: "btn sm " + kind, type: "button", onclick }, text);
 const lbl = (text, input, wide) => h("label", { class: "f" + (wide ? " wide" : "") }, text, input);
@@ -59,27 +58,7 @@ function link(url, text = "Xem file") {
     return /^https?:$/.test(u.protocol) ? h("a", { href: u.href, target: "_blank", rel: "noopener" }, text) : "—";
   } catch { return "—"; }
 }
-function simpleTable(cols, rows, empty) {
-  if (!rows.length) return h("div", { class: "empty" }, empty);
-  return h("div", { class: "tbox" }, h("table", { class: "t" },
-    h("thead", {}, h("tr", {}, cols.map(([t]) => h("th", { scope: "col" }, t)))),
-    h("tbody", {}, rows.map((r) => h("tr", {}, cols.map(([, f]) => h("td", {}, f(r) ?? "—")))))));
-}
-
 // ---- Dữ liệu tham chiếu: cơ sở (service facility), mẫu phiếu ----
-const facCache = new Map();
-async function facilityOptions() {
-  if (!can("facility:read")) return null;
-  try { return (await api("/facilities", { query: { limit: 100 } })).data.map((f) => [f.facility_id, `${f.code} – ${f.name}`]); }
-  catch { return null; }
-}
-function facilityName(id) {
-  const el = h("span", {}, "Cơ sở #" + id);
-  if (id == null || !can("facility:read")) return el;
-  if (!facCache.has(id)) facCache.set(id, api("/facilities/" + id).then((r) => r.data.name).catch(() => null));
-  facCache.get(id).then((n) => { if (n) el.textContent = n; });
-  return el;
-}
 const facilityField = (opts, value) => (opts ? { name: "facility_id", label: "Cơ sở", options: opts, required: true, value }
   : { name: "facility_id", label: "Mã cơ sở (ID)", type: "number", min: 1, required: true, value });
 async function templateOptions(kind) {

@@ -143,7 +143,7 @@ async function facilityForm(view, original) {
 
   const back = editing ? "#/facilities/" + original.facility_id : "#/facilities";
   view.replaceChildren(
-    h("div", { class: "row fac-bar" }, h("a", { class: "btn sm", href: back }, "‹ Quay lại")),
+    h("div", { class: "row fac-bar" }, h("a", { class: "btn sm", href: back }, editing ? "‹ Chi tiết cơ sở" : "‹ Danh sách cơ sở")),
     h("div", { class: "card" }, h("h2", {}, editing ? "Sửa cơ sở: " + original.name : "Thêm cơ sở"), form, err,
       h("div", { class: "row fac-actions" }, h("a", { class: "btn", href: back }, "Hủy"),
         h("button", { class: "btn pri", type: "button", onclick: submit }, editing ? "Lưu thay đổi" : "Thêm cơ sở"))));
