@@ -2,11 +2,11 @@
 
 | | |
 |---|---|
-| Chức năng | UC04 – Quản lý điều kiện an toàn PCCC (thiết bị, bảo dưỡng, kiểm định, điều kiện an toàn, nguồn nước); gửi cảnh báo cho UC10 |
+| Chức năng | UC04 – Quản lý điều kiện an toàn PCCC (thiết bị, bảo dưỡng, kiểm định, điều kiện an toàn, nguồn nước); gửi cảnh báo cho UC10; Notification Service gửi email (UC10.09) |
 | Công nghệ | Python 3.12, FastAPI, SQLAlchemy 2, PostgreSQL 16 (test dùng SQLite), JWT HS256 |
 | Cổng / tiền tố | `3003` / `/api/v1` |
 | Swagger | `http://localhost:3003/docs` |
-| Phiên bản tài liệu | Tuần 6, ứng với service `1.2.0` |
+| Phiên bản tài liệu | Tuần 8, ứng với service `1.3.0` |
 
 Tài liệu này mô tả đúng theo code trong thư mục `firesafe-boilerplate/pccc-service-equipment`. Phần nào là đề xuất hoặc chưa xác nhận được ghi rõ ở mục 9.
 
@@ -21,6 +21,7 @@ Service chịu trách nhiệm:
 - Danh mục **điều kiện an toàn PCCC** và **kết quả đánh giá đạt / không đạt** của từng cơ sở.
 - **Nguồn nước chữa cháy** (của cơ sở hoặc công cộng).
 - **Tác vụ định kỳ** quét thiết bị tới hạn bảo dưỡng và giấy kiểm định sắp hết hạn để cảnh báo.
+- **Notification Service (UC10.09)**: gửi email qua SMTP, ghi trạng thái từng thư, lỗi thì thử gửi lại sau. Dùng chung cho cảnh báo, lịch kiểm tra, biên bản và quên mật khẩu (mục 10).
 
 Service **không** chịu trách nhiệm (chỉ lưu ID tham chiếu, không kiểm tra tồn tại):
 
@@ -44,7 +45,7 @@ Service **không gọi** `pccc-service-auth` ở mỗi request: chỉ kiểm tra
 
 ---
 
-## 2. Mô hình dữ liệu (7 bảng)
+## 2. Mô hình dữ liệu (8 bảng)
 
 ```mermaid
 erDiagram
@@ -216,6 +217,16 @@ CRUD thô – `/facility-safety-conditions` (một dòng cho mỗi cặp cơ s�
 |---|---|---|---|
 | POST | `/jobs/alerts/run` | Chạy ngay tác vụ cảnh báo (mục 7). `dry_run=true` (mặc định): chỉ liệt kê. `dry_run=false`: gửi tới `NOTIFICATION_URL` | `equipment:write` |
 | GET | `/health` (ngoài `/api/v1`) | Kiểm tra service còn sống | không cần |
+
+### 4.9 Thông báo email – `/notifications` (UC10.09)
+
+| Method | Đường dẫn | Mô tả | Quyền |
+|---|---|---|---|
+| POST | `/notifications/email` | Gửi email tới 1–20 người nhận; mỗi người một dòng nhật ký. Trả 201 kèm trạng thái từng thư | `notification:send` |
+| GET | `/notifications` | Nhật ký gửi. Lọc `status`, `purpose`, `recipient`, `source`, `reference`; tìm `q` (người nhận, tiêu đề) | `notification:read` |
+| GET | `/notifications/{id}` | Chi tiết một dòng nhật ký (không trả nội dung thư) | `notification:read` |
+| POST | `/notifications/{id}/retry` | Gửi lại tay một thư chưa gửi được (409 nếu đã gửi, chưa cấu hình SMTP hoặc nội dung đã bị xóa) | `notification:send` |
+| POST | `/notifications/retry-due` | Gửi lại ngay các thư đã tới giờ hẹn | `notification:send` |
 
 ---
 
@@ -426,6 +437,10 @@ flowchart TD
 | `ALERT_JOB_ENABLED`, `ALERT_JOB_INTERVAL_HOURS` | Bật và chu kỳ chạy nền | `false`, `24` |
 | `ALERT_MAINTENANCE_DAYS`, `ALERT_CERTIFICATE_DAYS` | Số ngày cảnh báo trước | `30`, `60` |
 | `NOTIFICATION_URL`, `NOTIFICATION_TOKEN` | Nơi nhận cảnh báo (UC10) | trống = chỉ ghi log |
+| `ALERT_EMAIL_TO` | Người nhận email tổng hợp cảnh báo (cách nhau bằng dấu phẩy) | trống = không gửi email |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_STARTTLS`, `SMTP_USE_SSL`, `SMTP_TIMEOUT` | Máy chủ SMTP (mục 10) | `SMTP_HOST` trống = chưa cấu hình |
+| `NOTIFY_MAX_ATTEMPTS`, `NOTIFY_RETRY_BASE_MINUTES` | Số lần thử tối đa; phút chờ trước lần gửi lại đầu | `3`, `5` |
+| `NOTIFY_RETRY_ENABLED`, `NOTIFY_RETRY_INTERVAL_SECONDS` | Bật luồng nền gửi lại và chu kỳ quét | `true`, `60` |
 
 **Giả định cần xác nhận**
 1. **Định dạng nhận cảnh báo của UC10** chưa có tài liệu; payload ở mục 7 là đề xuất. Cần người phụ trách UC10 xác nhận đường dẫn, xác thực và tên trường.
@@ -437,4 +452,54 @@ flowchart TD
 **Việc còn lại**
 - Dữ liệu khởi tạo (`db/init/01_schema.sql`, `02_seed.sql`: 16 loại thiết bị, 10 điều kiện `DK01`–`DK10`) thuộc phần CSDL, chưa có; nhóm test `seed` đang chờ phần này.
 - T6-18: lịch sử mỗi lần đổi tình trạng thiết bị (trước / sau, ai, khi nào) và xóa mềm thiết bị chưa làm.
-- Chống gửi lặp cảnh báo (cần bảng lưu trạng thái đã gửi, thuộc phần CSDL) chưa làm.
+- Chống gửi lặp cảnh báo (cần bảng lưu trạng thái đã gửi, thuộc phần CSDL) chưa làm. Email tổng hợp cũng gửi lại mỗi lần tác vụ chạy.
+- Bảng `notification_logs` (mục 10) hiện do `AUTO_CREATE_TABLES=true` tự tạo; phần CSDL cần thêm vào `db/init/01_schema.sql` khi dùng migration.
+
+---
+
+## 10. Notification Service (UC10.09)
+
+Gửi email qua SMTP, ghi lại trạng thái gửi và thử gửi lại khi lỗi. Dùng chung: nơi gọi chỉ cần truyền `purpose` (`ALERT` cảnh báo, `INSPECTION_SCHEDULE` lịch kiểm tra, `INSPECTION_MINUTES` biên bản, `PASSWORD_RESET` quên mật khẩu, `OTHER`), `source` (ai gọi) và `reference` (mã đối tượng liên quan).
+
+**Bảng `notification_logs`** – mỗi dòng là một thư gửi tới một người nhận
+
+| Cột | Ý nghĩa |
+|---|---|
+| `notification_id` | Khóa chính |
+| `channel` | `EMAIL` |
+| `purpose`, `source`, `reference` | Mục đích, nơi gọi, đối tượng liên quan |
+| `recipient`, `subject`, `body` | Người nhận, tiêu đề, nội dung. Thư quên mật khẩu bị xóa `body` khi gửi xong hoặc khi lỗi hẳn |
+| `status` | `PENDING` (chưa gửi hoặc đang chờ gửi lại), `SENT`, `FAILED` |
+| `attempts`, `max_attempts` | Số lần đã thử và tối đa (`NOTIFY_MAX_ATTEMPTS`, mặc định 3) |
+| `last_error` | Lý do lỗi gần nhất (không chứa mật khẩu SMTP) |
+| `next_attempt_at` | Giờ hẹn gửi lại (UTC), chỉ có khi `PENDING` |
+| `sent_at`, `created_at`, `updated_at` | Thời điểm |
+
+**Luồng một thư**
+
+```mermaid
+flowchart TD
+    A[POST /notifications/email] --> B[Ghi dòng PENDING]
+    B --> C{Đã cấu hình SMTP_HOST?}
+    C -- chưa --> F[FAILED, không tốn lượt thử]
+    C -- rồi --> D[Thử gửi, attempts + 1]
+    D -- thành công --> S[SENT]
+    D -- lỗi vĩnh viễn --> F2[FAILED]
+    D -- lỗi tạm --> E{attempts < max?}
+    E -- còn --> P[PENDING, hẹn next_attempt_at]
+    E -- hết --> F2
+    P -. tới giờ: luồng nền hoặc /retry-due .-> D
+```
+
+**Phân loại lỗi SMTP**
+- *Vĩnh viễn* (không thử lại): địa chỉ nhận bị từ chối (5xx), sai tài khoản SMTP (535), máy chủ không hỗ trợ STARTTLS, mã 5xx khác, tiêu đề hoặc địa chỉ có xuống dòng.
+- *Tạm* (thử lại): không kết nối được, hết giờ, mất kết nối, mã 4xx.
+- Chờ giữa các lần thử tăng gấp đôi: 5, 10, 20 phút... (`NOTIFY_RETRY_BASE_MINUTES`), tối đa 24 giờ.
+
+**Gửi lại**: luồng nền (`app/jobs/notification_retry.py`) quét mỗi `NOTIFY_RETRY_INTERVAL_SECONDS` giây. Nếu chạy nhiều worker uvicorn thì tắt (`NOTIFY_RETRY_ENABLED=false`) và gọi `POST /notifications/retry-due` từ cron, nếu không thư có thể bị gửi trùng.
+
+**Tích hợp cảnh báo**: khi đặt `ALERT_EMAIL_TO`, mỗi lần tác vụ cảnh báo chạy thật (`dry_run=false`) có cảnh báo thì gửi một email tổng hợp tới các địa chỉ đó (`purpose=ALERT`, `reference=alerts-<ngày>`). Kết quả nằm ở trường `email` của kết quả tác vụ: `SENT`, `PENDING` hoặc `FAILED`.
+
+**Thử gửi thư ở máy dev**: chạy Mailpit (`docker run -p 1025:1025 -p 8025:8025 axllent/mailpit`), đặt `SMTP_HOST=localhost`, `SMTP_PORT=1025`, `SMTP_STARTTLS=false`, mở `http://localhost:8025` xem thư. Gmail: `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`, tài khoản và "mật khẩu ứng dụng".
+
+**Giả định cần xác nhận**: tên permission `notification:send` và `notification:read` chưa có trong `pccc-service-auth`; cần thêm vào danh mục quyền và gán cho vai trò hoặc tài khoản dịch vụ của các service gọi tới. Các service khác gọi qua gateway tới `POST /api/v1/notifications/email` (cần gateway định tuyến `/api/v1/notifications` về service này).

@@ -13,6 +13,7 @@ ALL_PERMISSIONS = [
     "equipment:read", "equipment:write", "equipment:update_status",
     "equipment_type:write",
     "safety:read", "safety:write",
+    "notification:read", "notification:send",
 ]
 
 _counter = itertools.count(1)
@@ -24,6 +25,13 @@ def _token(permissions, secret=SECRET, ttl=3600):
          "exp": int(time.time()) + ttl},
         secret, algorithm="HS256",
     )
+
+
+@pytest.fixture(autouse=True)
+def _khong_gui_mail_that(monkeypatch):
+    """Biến môi trường của máy chạy test không được làm test gửi email thật."""
+    for name in ("SMTP_HOST", "ALERT_EMAIL_TO"):
+        monkeypatch.delenv(name, raising=False)
 
 
 @pytest.fixture()

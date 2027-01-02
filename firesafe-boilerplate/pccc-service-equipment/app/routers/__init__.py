@@ -8,6 +8,7 @@ from . import (
     equipment_types,
     facility_safety_conditions,
     jobs,
+    notifications,
     safety_assessments,
     safety_conditions,
     water_sources,
@@ -25,5 +26,6 @@ for module in (
     safety_assessments,
     water_sources,
     jobs,
+    notifications,
 ):
     api_router.include_router(module.router)

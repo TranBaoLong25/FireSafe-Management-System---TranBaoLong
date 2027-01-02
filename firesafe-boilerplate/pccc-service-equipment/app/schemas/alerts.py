@@ -49,4 +49,7 @@ class JobRunOut(BaseModel):
     # DRY_RUN: chỉ liệt kê; NOTHING_TO_SEND: không có gì để gửi;
     # SKIPPED_NO_URL: chưa cấu hình NOTIFICATION_URL; SENT / FAILED: kết quả gửi
     delivery: Literal["DRY_RUN", "NOTHING_TO_SEND", "SKIPPED_NO_URL", "SENT", "FAILED"]
+    # Email tổng hợp qua Notification Service: SENT / PENDING (lỗi tạm, sẽ gửi lại) / FAILED;
+    # None nếu không gửi (chạy thử, không có cảnh báo hoặc chưa đặt ALERT_EMAIL_TO)
+    email: Optional[Literal["SENT", "PENDING", "FAILED"]] = None
     alerts: list[AlertOut]

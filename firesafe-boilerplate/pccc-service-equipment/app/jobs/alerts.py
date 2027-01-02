@@ -8,8 +8,9 @@ Ba cách chạy:
   3. Gọi tay:  POST /api/v1/jobs/alerts/run
 
 Mỗi lần chạy ghi log (logger "pccc.alerts") theo từng cảnh báo và một dòng tổng kết.
-Cảnh báo được gửi bằng một request POST (JSON) tới NOTIFICATION_URL nếu có cấu hình;
-nếu không cấu hình thì chỉ ghi log. Tác vụ không lưu trạng thái đã gửi: chạy lại thì
+Cảnh báo được gửi bằng một request POST (JSON) tới NOTIFICATION_URL nếu có cấu hình, và/hoặc
+bằng một email tổng hợp tới ALERT_EMAIL_TO (qua Notification Service, UC10.09); nếu không cấu
+hình cả hai thì chỉ ghi log. Tác vụ không lưu trạng thái đã gửi: chạy lại thì
 cảnh báo của thiết bị chưa xử lý sẽ được gửi lại (phù hợp chạy mỗi ngày một lần).
 """
 import argparse
@@ -24,8 +25,10 @@ from collections import Counter
 from datetime import date, datetime, timezone
 from typing import Optional
 
+from app.notify import rules as notify_rules
 from app.services import uc04_rules as rules
 from app.services.due_service import DueService
+from app.services.notification_service import NotificationService
 
 SOURCE = "pccc-service-equipment"
 DEFAULT_MAINTENANCE_DAYS = 30   # cảnh báo bảo dưỡng trước 30 ngày
@@ -102,6 +105,29 @@ def deliver(alerts: list, url: str, token: Optional[str] = None, timeout: float 
         return False
 
 
+def email_recipients() -> list:
+    """Danh sách người nhận thư cảnh báo từ ALERT_EMAIL_TO (cách nhau bằng dấu phẩy hoặc chấm phẩy)."""
+    raw = os.getenv("ALERT_EMAIL_TO") or ""
+    return [a.strip() for a in raw.replace(";", ",").split(",") if a.strip()]
+
+
+def send_digest_email(session_factory, alerts: list, recipients: list, today: date) -> str:
+    """Gửi một thư tổng hợp mọi cảnh báo qua Notification Service.
+    Trả SENT / PENDING (lỗi tạm, sẽ gửi lại) / FAILED. Không ném lỗi ra ngoài."""
+    subject, body = notify_rules.build_alert_digest(alerts, today)
+    db = session_factory()
+    try:
+        entries = NotificationService.send_email(
+            db, to=recipients, subject=subject, body=body, purpose=notify_rules.ALERT,
+            source=SOURCE, reference=f"alerts-{today.isoformat()}")
+        return notify_rules.overall_status([e["status"] for e in entries]) or "FAILED"
+    except Exception:  # noqa: BLE001 - tác vụ định kỳ không được chết vì gửi thư
+        log.exception("[alerts] Không ghi nhận được email cảnh báo")
+        return "FAILED"
+    finally:
+        db.close()
+
+
 def run_once(session_factory, *, today: Optional[date] = None,
              maintenance_days: Optional[int] = None, certificate_days: Optional[int] = None,
              dry_run: bool = False, notification_url: Optional[str] = None) -> dict:
@@ -136,15 +162,24 @@ def run_once(session_factory, *, today: Optional[date] = None,
         delivery = "NOTHING_TO_SEND"
     elif not url:
         delivery = "SKIPPED_NO_URL"
-        log.warning("[alerts] Chưa cấu hình NOTIFICATION_URL nên chỉ ghi log, không gửi đi")
+        if not email_recipients():
+            log.warning("[alerts] Chưa cấu hình NOTIFICATION_URL hay ALERT_EMAIL_TO nên chỉ ghi log, "
+                        "không gửi đi")
     else:
         delivery = "SENT" if deliver(alerts, url, os.getenv("NOTIFICATION_TOKEN")) else "FAILED"
 
+    # Email tổng hợp (UC10.09): gửi thêm khi có người nhận, kể cả khi đã gửi qua NOTIFICATION_URL
+    email = None
+    recipients = email_recipients()
+    if alerts and recipients and not dry_run:
+        email = send_digest_email(session_factory, alerts, recipients, today)
+
     log.info(
         "[alerts] Kết thúc: tổng=%s (bảo dưỡng quá hạn=%s, bảo dưỡng sắp tới hạn=%s, "
-        "kiểm định hết hạn=%s, kiểm định sắp hết hạn=%s), gửi=%s",
+        "kiểm định hết hạn=%s, kiểm định sắp hết hạn=%s), gửi=%s%s",
         len(alerts), counts[rules.MAINTENANCE_OVERDUE], counts[rules.MAINTENANCE_DUE_SOON],
         counts[rules.CERTIFICATE_EXPIRED], counts[rules.CERTIFICATE_EXPIRING], delivery,
+        f", email={email}" if email else "",
     )
     return {
         "run_date": today,
@@ -154,6 +189,7 @@ def run_once(session_factory, *, today: Optional[date] = None,
         "total": len(alerts),
         "counts": counts,
         "delivery": delivery,
+        "email": email,
         "alerts": alerts,
     }
 

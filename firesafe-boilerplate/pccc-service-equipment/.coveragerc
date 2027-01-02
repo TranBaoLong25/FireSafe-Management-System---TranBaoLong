@@ -1,0 +1,11 @@
+[run]
+source = app
+
+[report]
+# Nhiệm vụ tuần 8: độ phủ test (theo dòng lệnh) của service thiết bị tối thiểu 70%
+fail_under = 70
+show_missing = True
+skip_empty = True
+
+[html]
+directory = htmlcov
