@@ -1,14 +1,13 @@
-// FE service auth – Huỳnh Thúy Hằng (T6-03, T7-02, T7-12): người dùng, đơn vị, vai trò – quyền, danh mục dùng chung, nhật ký, đổi mật khẩu.
+// FE service auth – Huỳnh Thúy Hằng (T6-03, T7-02, T7-12, T9-04, T9-06): người dùng, đơn vị, vai trò – quyền, danh mục dùng chung, nhật ký, cấu hình hệ thống, đổi mật khẩu.
 import { api, can, logout } from "../shared/js/api.js";
 import { page, go } from "../shared/js/router.js";
-import { h, badge, head, kv, backLink, dataTable, filterBar, formDialog, fmtDateTime, toast, errorText } from "../shared/js/ui.js";
-import { fetchAll, unitOptions, userName } from "../shared/js/lookup.js";
+import { h, badge, head, kv, backLink, staticTable, field, values, dataTable, filterBar, formDialog, fmtDateTime, toast, errorText } from "../shared/js/ui.js";
+import { fetchAll, unitOptions, userName, facilityOptions, facilityName } from "../shared/js/lookup.js";
 
 const G = "Quản trị";
 const USER_ST = [["ACTIVE", "Đang hoạt động"], ["INACTIVE", "Ngừng hoạt động"], ["LOCKED", "Bị khóa"]];
 const CAT_TYPES = [["LOAI_SU_CO", "Loại sự cố"], ["MUC_DO_SU_CO", "Mức độ sự cố"], ["DIA_BAN", "Địa bàn"],
   ["LOAI_CO_SO", "Loại cơ sở"], ["LOAI_TAI_LIEU", "Loại tài liệu"]];
-const SCOPE = [["UNIT", "Theo đơn vị"], ["FACILITY", "Theo cơ sở"]];
 const LEVELS = [["BO", "Bộ"], ["TINH", "Tỉnh / thành phố"], ["HUYEN", "Quận / huyện"], ["XA", "Phường / xã"]];
 const catName = (t) => (CAT_TYPES.find(([v]) => v === t) || [, t])[1];
 
@@ -42,7 +41,7 @@ page({
         { title: "Đăng nhập gần nhất", render: (r) => fmtDateTime(r.last_login_at) },
         { title: "Trạng thái", render: (r) => badge(r.status, USER_ST) },
       ],
-      load: (p) => api("/users", { query: { ...filters, page: p, limit: 20 } }),
+      load: (p, limit = 20) => api("/users", { query: { ...filters, page: p, limit } }),
       onRow: (r) => go("/users/" + r.user_id),
     });
     const add = () => formDialog("Thêm người dùng", [
@@ -74,24 +73,26 @@ page({
     const roleBox = h("div");
     const loadRoles = async () => {
       const rs = (await api(`/users/${id}/roles`)).data;
-      roleBox.replaceChildren(rs.length ? h("div", { class: "tbox" }, h("table", { class: "t" },
-        h("thead", {}, h("tr", {}, ["Mã", "Vai trò", "Phạm vi", "Ngày gán", ""].map((t) => h("th", { scope: "col" }, t)))),
-        h("tbody", {}, rs.map((r) => h("tr", {}, h("td", {}, r.code), h("td", {}, r.name),
-          h("td", {}, r.scope_type ? `${SCOPE.find(([v]) => v === r.scope_type)?.[1]}: ${r.scope_id}` : "Toàn hệ thống"),
+      roleBox.replaceChildren(rs.length ? staticTable(["Mã", "Vai trò", "Phạm vi", "Ngày gán", ""], rs.map((r) => h("tr", {}, h("td", {}, r.code), h("td", {}, r.name),
+          h("td", {}, r.scope_type === "FACILITY" ? ["Cơ sở: ", facilityName(r.scope_id)] : r.scope_type ? "Đơn vị: " + optName(units, r.scope_id) : "Toàn hệ thống"),
           h("td", {}, fmtDateTime(r.assigned_at)),
           h("td", {}, can("role:write") ? btn("Bỏ", async () => {
             if (!confirm(`Bỏ vai trò ${r.code} của ${u.username}?`)) return;
             try { await api(`/users/${id}/roles/${r.user_role_id}`, { method: "DELETE" }); toast("Đã bỏ vai trò"); loadRoles(); }
             catch (e) { toast(errorText(e), true); }
-          }, "btn sm") : null)))))) : h("div", { class: "empty" }, "Chưa có vai trò – người này đăng nhập được nhưng không thấy chức năng nào."));
+          }, "btn sm") : null)))) : h("div", { class: "empty" }, "Chưa có vai trò – người này đăng nhập được nhưng không thấy chức năng nào."));
     };
     const assign = async () => {
-      const roles = (await fetchAll("/roles")).map((r) => [r.code, `${r.code} – ${r.name}`]);
+      const [roles, facs] = await Promise.all([fetchAll("/roles"), facilityOptions()]);
+      if (!facs) toast("Chưa tải được danh sách cơ sở nên chưa gán được vai trò chủ cơ sở", true);
       formDialog("Gán vai trò cho " + u.username, [
-        { name: "role_code", label: "Vai trò", options: roles, required: true },
-        { name: "scope_type", label: "Giới hạn phạm vi", options: SCOPE, empty: "— Toàn hệ thống —" },
-        { name: "scope_id", label: "Mã đơn vị / cơ sở (UUID)", placeholder: "bỏ trống nếu toàn hệ thống" }],
-      async (v) => { await api(`/users/${id}/roles`, { method: "POST", body: v }); toast("Đã gán vai trò"); loadRoles(); }, "Gán");
+        { name: "role_code", label: "Vai trò", options: roles.map((r) => [r.code, `${r.code} – ${r.name}`]), required: true },
+        { name: "scope", label: "Phạm vi (chủ cơ sở: chọn cơ sở)", wide: true, empty: "— Toàn hệ thống —", options: [
+          ...(facs || []).map(([v, t]) => ["FACILITY:" + v, "Cơ sở: " + t]), ...(units || []).map(([v, t]) => ["UNIT:" + v, "Đơn vị: " + t])] }],
+      async ({ role_code, scope }) => {
+        if (role_code === "FACILITY_OWNER" && !scope?.startsWith("FACILITY:")) throw new Error("Vai trò chủ cơ sở: hãy chọn cơ sở ở ô Phạm vi");
+        const [scope_type, scope_id] = scope?.split(":") ?? [];
+        await api(`/users/${id}/roles`, { method: "POST", body: { role_code, scope_type, scope_id } }); toast("Đã gán vai trò"); loadRoles(); }, "Gán");
     };
 
     view.replaceChildren(backLink("#/users", "Danh sách người dùng"),
@@ -112,8 +113,8 @@ const MODULE_VI = { unit: "Đơn vị", user: "Người dùng", role: "Vai trò"
   resource: "Tài nguyên hệ thống", facility: "Cơ sở", dossier: "Hồ sơ, tài liệu PCCC", equipment: "Thiết bị PCCC", equipment_type: "Loại thiết bị", safety: "Điều kiện an toàn, nguồn nước",
   checklist: "Mẫu phiếu kiểm tra", self_inspection: "Phiếu tự kiểm tra", inspection: "Kế hoạch, đợt kiểm tra", finding: "Tồn tại PCCC", remediation: "Kiến nghị khắc phục",
   violation: "Vi phạm", penalty: "Quyết định xử phạt", incident: "Sự cố cháy nổ, CNCH", gis: "Bản đồ GIS", report: "Báo cáo, thống kê", alert_rule: "Quy tắc cảnh báo",
-  notification: "Thông báo" };
-const ACTION_NAME = { read: "Xem", write: "Thêm, sửa" };
+  notification: "Thông báo", system_config: "Cấu hình hệ thống" };
+const ACTION_NAME = { read: "Xem", write: "Thêm, sửa", update_status: "Đổi tình trạng" };
 const permName = (p) => ACTION_NAME[p.action] || p.name || p.code;
 
 // ================= ĐƠN VỊ =================
@@ -136,7 +137,7 @@ page({
       columns: [{ title: "Mã", key: "code" }, { title: "Tên đơn vị", key: "name" },
         { title: "Cấp trên", render: (r) => optName(units, r.parent_id) }, { title: "Cấp", render: (r) => optName(LEVELS, r.level) },
         { title: "Mã tỉnh / huyện / xã", render: (r) => [r.province_code, r.district_code, r.ward_code].filter(Boolean).join(" / ") || "—" }],
-      load: (p) => api("/units", { query: { page: p, limit: 20 } }),
+      load: (p, limit = 20) => api("/units", { query: { page: p, limit } }),
       onRow: write ? (r) => formDialog("Sửa đơn vị " + r.code, form(r),
         async (v) => { await api("/units/" + r.unit_id, { method: "PUT", body: v }); toast("Đã lưu"); reload(); }) : null,
     });
@@ -153,7 +154,7 @@ page({
     const table = dataTable({
       columns: [{ title: "Mã", key: "code" }, { title: "Tên vai trò", key: "name" }, { title: "Mô tả", key: "description" },
         { title: "Loại", render: (r) => (r.is_system ? "Có sẵn" : "Tự tạo") }],
-      load: (p) => api("/roles", { query: { page: p, limit: 20 } }),
+      load: (p, limit = 20) => api("/roles", { query: { page: p, limit } }),
       onRow: (r) => go("/roles/" + r.role_id),
     });
     const add = () => formDialog("Thêm vai trò", [
@@ -224,7 +225,7 @@ page({
           btn("Sửa", () => formDialog("Sửa danh mục " + r.code, form(r),
             async (v) => { await api("/catalogs/" + r.catalog_id, { method: "PUT", body: v }); toast("Đã lưu"); table.reload(); }), "btn sm"),
           btn(r.is_active ? "Ngừng dùng" : "Dùng lại", () => toggle(r), "btn sm")) }] : [])],
-      load: (p) => api("/catalogs", { query: { ...filters, page: p, limit: 20 } }),
+      load: (p, limit = 20) => api("/catalogs", { query: { ...filters, page: p, limit } }),
     });
     const add = () => formDialog("Thêm danh mục", form(), async (v) => { await api("/catalogs", { method: "POST", body: v }); toast("Đã thêm"); table.reload(); });
     view.replaceChildren(h("div", { class: "card" },
@@ -237,10 +238,12 @@ page({
 });
 
 // ================= NHẬT KÝ HOẠT ĐỘNG =================
-const RESOURCE_VI = { auth: "Đăng nhập", user: "Người dùng", role: "Vai trò" };
-const ACTIONS = ["LOGIN_SUCCESS", "LOGIN_FAILED", "LOGOUT", "PASSWORD_CHANGE", "USER_CREATE", "USER_UNLOCK", "ROLE_ASSIGN", "ROLE_REVOKE", "ROLE_PERMISSIONS_SET"];
+const RESOURCE_VI = { auth: "Đăng nhập", user: "Người dùng", role: "Vai trò", system_config: "Cấu hình" };
+const ACTIONS = ["LOGIN_SUCCESS", "LOGIN_FAILED", "LOGOUT", "PASSWORD_CHANGE", "USER_CREATE", "USER_UNLOCK", "ROLE_ASSIGN", "ROLE_REVOKE", "ROLE_PERMISSIONS_SET", "CONFIG_UPDATE"];
 const ACTION_VI = { LOGIN_SUCCESS: "Đăng nhập", LOGIN_FAILED: "Đăng nhập sai", LOGOUT: "Đăng xuất", PASSWORD_CHANGE: "Đổi mật khẩu",
-  USER_CREATE: "Thêm người dùng", USER_UNLOCK: "Mở khóa tài khoản", ROLE_ASSIGN: "Gán vai trò", ROLE_REVOKE: "Bỏ vai trò", ROLE_PERMISSIONS_SET: "Đặt quyền vai trò" };
+  USER_CREATE: "Thêm người dùng", USER_UNLOCK: "Mở khóa tài khoản", ROLE_ASSIGN: "Gán vai trò", ROLE_REVOKE: "Bỏ vai trò", ROLE_PERMISSIONS_SET: "Đặt quyền vai trò", CONFIG_UPDATE: "Sửa cấu hình" };
+const CONFIG_VI = { max_failed_logins: "số lần nhập sai", lock_minutes: "phút khóa tài khoản", idle_minutes: "phút tự đăng xuất" };
+const configChange = (r) => Object.keys(r.new_value || {}).map((k) => `${CONFIG_VI[k] || k} ${r.old_value?.[k]} → ${r.new_value[k]}`).join("; ");
 
 page({
   path: "/audit-logs", title: "Nhật ký hoạt động", menu: "Nhật ký hoạt động", group: G, perm: "audit:read",
@@ -250,14 +253,40 @@ page({
       columns: [{ title: "Thời gian", render: (r) => fmtDateTime(r.performed_at) }, { title: "Người thực hiện", render: (r) => userName(r.user_id) },
         { title: "Hành động", render: (r) => h("span", { class: "badge " + (r.action === "LOGIN_FAILED" ? "bad" : "") }, ACTION_VI[r.action] || r.action) },
         { title: "Đối tượng", render: (r) => (r.resource_type === "user" && r.resource_id ? ["Người dùng: ", userName(r.resource_id)]
+          : r.action === "CONFIG_UPDATE" ? "Cấu hình: " + configChange(r)
           : [RESOURCE_VI[r.resource_type] || r.resource_type, r.resource_id].filter(Boolean).join(": ") || "—") },
         { title: "Địa chỉ IP", key: "ip_address" }],
-      load: (p) => api("/audit-logs", { query: { ...filters, page: p, limit: 20 } }),
+      load: (p, limit = 20) => api("/audit-logs", { query: { ...filters, page: p, limit } }),
     });
     view.replaceChildren(h("div", { class: "card" }, head("Nhật ký hoạt động"),
       filterBar([{ name: "action", label: "Hành động", options: ACTIONS.map((a) => [a, ACTION_VI[a]]) },
-        { name: "resource_type", label: "Loại đối tượng", options: [["auth", "Đăng nhập"], ["user", "Người dùng"], ["role", "Vai trò"]] }],
+        { name: "resource_type", label: "Loại đối tượng", options: [["auth", "Đăng nhập"], ["user", "Người dùng"], ["role", "Vai trò"], ["system_config", "Cấu hình"]] }],
       (v) => { filters = v; table.reload(1); }), table));
+  },
+});
+
+// ================= CẤU HÌNH HỆ THỐNG =================
+page({
+  path: "/system-config", title: "Cấu hình hệ thống", menu: "Cấu hình hệ thống", group: G, perm: "system_config:write",
+  async render(view) {
+    const c = (await api("/system-config")).data;
+    const err = h("div", { class: "err", role: "alert" });
+    const ok = h("button", { class: "btn pri", type: "submit" }, "Lưu cấu hình");
+    const num = (name, text, min, max) => {
+      const f = field({ name, label: `${text} (${min}–${max})`, type: "number", min, required: true, value: c[name] });
+      f.querySelector("input").max = max;
+      return f;
+    };
+    const form = h("form", { class: "form", style: "grid-template-columns:1fr;max-width:420px" },
+      num("max_failed_logins", "Số lần nhập sai mật khẩu tối đa", 3, 20), num("lock_minutes", "Thời gian khóa tài khoản, phút", 1, 1440),
+      num("idle_minutes", "Tự đăng xuất khi không thao tác, phút", 1, 480), ok);
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault(); err.textContent = ""; ok.disabled = true;
+      try { await api("/system-config", { method: "PUT", body: values(form) }); toast("Đã lưu cấu hình"); }
+      catch (x) { err.textContent = errorText(x); } finally { ok.disabled = false; }
+    });
+    view.replaceChildren(h("div", { class: "card" }, head("Cấu hình hệ thống"),
+      h("p", {}, "Áp dụng ngay cho lần đăng nhập tiếp theo; các máy đang mở nhận thời gian tự đăng xuất mới trong vòng 1 phút. Tài khoản đang bị khóa giữ nguyên giờ mở khóa cũ."), form, err));
   },
 });
 

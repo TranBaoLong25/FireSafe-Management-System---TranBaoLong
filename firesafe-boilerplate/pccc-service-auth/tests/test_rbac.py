@@ -1,4 +1,6 @@
 """T5-03 – vai trò, quyền và phân quyền theo vai trò (RBAC)."""
+from pathlib import Path
+
 from sqlalchemy import text
 
 from app.core.database import db
@@ -27,6 +29,20 @@ def test_quyen_theo_vai_tro_trong_du_lieu_co_san(client):
     assert {"self_inspection:write", "remediation:write", "catalog:read"} <= owner
     assert not {"inspection:write", "violation:write", "user:read"} & owner
     assert "inspection:approve" in perms_of("MANAGER") and "inspection:approve" not in perms_of("INSPECTOR")
+
+
+def test_phan_quyen_dung_nguoi(client):
+    assert "equipment:update_status" in perms_of("ADMIN") & perms_of("INSPECTOR")
+    for role in ("MANAGER", "VIEWER"):
+        assert not {"user:read", "audit:read", "equipment:update_status"} & perms_of(role)
+        assert "facility:read" in perms_of(role)
+    assert [r for r in ("ADMIN", "MANAGER", "INSPECTOR", "FACILITY_OWNER", "VIEWER") if "system_config:write" in perms_of(r)] == ["ADMIN"]
+
+
+def test_file_sql_tuan_9_chay_lai_duoc(client):
+    sql = (Path(__file__).resolve().parents[1] / "db" / "init" / "03_tuan9.sql").read_text(encoding="utf-8")
+    with db.engine.begin() as c:
+        c.connection.dbapi_connection.cursor().execute(sql)
 
 
 def test_quyen_cac_service_khac_can_deu_co(client):

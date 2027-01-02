@@ -1,6 +1,6 @@
 // Dùng chung trong FE facility: nhãn tiếng Việt, huy hiệu, định dạng, hộp thoại và tải file có token.
 import { api, session } from "../shared/js/api.js";
-import { h, fmtDate, fmtDateTime } from "../shared/js/ui.js";
+import { h, fmtDate, fmtDateTime, staticTable } from "../shared/js/ui.js";
 
 export const RISK = { low: "Thấp", medium: "Trung bình", high: "Cao" };
 export const FACILITY_STATUS = { active: "Hoạt động", suspended: "Tạm ngừng", closed: "Đã đóng" };
@@ -59,8 +59,7 @@ export function errMsg(e) {
 /** Tiêu đề + nút bên phải (giống mẫu incident-gis). */
 export const head = (title, ...right) => h("div", { class: "row fac-bar" }, h("h2", { class: "fac-title" }, title), h("span", { class: "sp" }), ...right);
 export const kv = (pairs) => h("dl", { class: "kv" }, pairs.flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v === null || v === undefined || v === "" ? "—" : v)]));
-export const tbl = (headers, rows) => h("div", { class: "tbox" }, h("table", { class: "t" },
-  h("thead", {}, h("tr", {}, headers.map((t) => h("th", { scope: "col" }, t)))), h("tbody", {}, rows)));
+export { staticTable as tbl }; // bảng có sắp xếp dùng chung
 export const empty = (text) => h("div", { class: "empty" }, text);
 
 /** Hộp thoại tự dựng (cho xem file, danh sách phiên bản...): footer là các nút. */
@@ -105,6 +104,6 @@ export function facilityName(id) {
   const el = h("span", {}, "Cơ sở #" + id);
   if (id == null) return el;
   if (!facilityNames.has(id)) facilityNames.set(id, api("/facilities/" + id).then((r) => r.data.name).catch(() => null));
-  facilityNames.get(id).then((n) => { if (n) el.textContent = n; });
+  el.ready = facilityNames.get(id).then((n) => { if (n) el.textContent = n; });
   return el;
 }

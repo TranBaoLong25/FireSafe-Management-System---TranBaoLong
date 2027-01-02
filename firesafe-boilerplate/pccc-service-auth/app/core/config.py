@@ -6,8 +6,6 @@ class Settings(ServiceSettings):
 
     access_token_minutes: int = 15
     refresh_token_days: int = 7
-    max_failed_logins: int = 5   # sai quá số lần này thì khóa
-    lock_minutes: int = 15
 
 
 settings = Settings()

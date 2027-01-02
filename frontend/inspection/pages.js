@@ -84,7 +84,7 @@ page({
         { title: "Phiên bản", key: "version" },
         { title: "Trạng thái", render: (r) => h("span", { class: "badge " + (r.is_active ? "ok" : "") }, r.is_active ? "Đang dùng" : "Ngừng dùng") },
       ],
-      load: (p) => api("/inspection-templates", { query: { ...filters, page: p, limit: 20 } }),
+      load: (p, limit = 20) => api("/inspection-templates", { query: { ...filters, page: p, limit } }),
       onRow: (r) => go("/inspection-templates/" + r.template_id),
       empty: "Chưa có mẫu phiếu nào.",
     });
@@ -151,7 +151,7 @@ const selfInfo = (id) => {
   if (!selfCache.has(k)) selfCache.set(k, api("/self-inspections/" + id).then((r) => r.data).catch(() => null));
   return selfCache.get(k);
 };
-const lazy = (id, fn) => { const el = h("span", {}, "…"); selfInfo(id).then((d) => el.replaceChildren(d ? fn(d.inspection) : "—")); return el; };
+const lazy = (id, fn) => { const el = h("span", {}, "…"); el.ready = selfInfo(id).then((d) => el.replaceChildren(d ? fn(d.inspection) : "—")); return el; };
 
 page({
   path: "/self-inspections", title: "Phiếu tự kiểm tra", menu: "Phiếu tự kiểm tra", group: G, perm: "self_inspection:read",
@@ -169,7 +169,7 @@ page({
         { title: "Nộp lúc", render: (r) => fmtDateTime(r.submitted_at) },
         { title: "Tiếp nhận lúc", render: (r) => fmtDateTime(r.received_at) },
       ],
-      load: (p) => api("/self-inspections", { query: { ...filters, page: p, limit: 20 } }),
+      load: (p, limit = 20) => api("/self-inspections", { query: { ...filters, page: p, limit } }),
       onRow: (r) => go("/self-inspections/" + r.inspection_id),
       empty: "Chưa có phiếu tự kiểm tra nào.",
     });
@@ -363,12 +363,12 @@ page({
     const table = dataTable({
       columns: [
         { title: "Mã", render: (r) => h("b", {}, r.code) }, { title: "Tên kế hoạch", key: "name" },
-        { title: "Kỳ", render: (r) => (r.quarter ? `Quý ${r.quarter}/${r.year}` : r.year) },
+        { title: "Kỳ", sort: (r) => r.year * 10 + (r.quarter || 0), render: (r) => (r.quarter ? `Quý ${r.quarter}/${r.year}` : r.year) },
         { title: "Đơn vị", render: (r) => "Đơn vị #" + r.unit_id },
         { title: "Trạng thái", render: (r) => chip(STATUS, r.status) },
         { title: "Trình lúc", render: (r) => fmtDateTime(r.submitted_at) }, { title: "Duyệt lúc", render: (r) => fmtDateTime(r.approved_at) },
       ],
-      load: (p) => api("/inspection-plans", { query: { ...filters, page: p, limit: 20 } }),
+      load: (p, limit = 20) => api("/inspection-plans", { query: { ...filters, page: p, limit } }),
       onRow: (r) => go("/inspection-plans/" + r.plan_id),
       empty: "Chưa có kế hoạch kiểm tra nào.",
     });

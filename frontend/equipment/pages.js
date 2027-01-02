@@ -202,9 +202,9 @@ function equipmentTab() {
       { title: "", render: (r) => actions(can("equipment:write") ? smBtn("Sửa", () => edit(r)) : null,
         can("equipment:update_status") ? smBtn("Đổi tình trạng", () => status(r)) : null) },
     ],
-    load: (p) => api("/equipment", { query: { ...filters, page: p, limit: 20 } }),
+    load: (p, limit = 20) => api("/equipment", { query: { ...filters, page: p, limit } }),
     onRow: (r) => showEquipment(r),
-    empty: "Chưa có thiết bị nào",
+    name: "Thiết bị PCCC", empty: "Chưa có thiết bị nào",
   });
   return h("div", {},
     h("div", { class: "row", style: "margin-bottom:12px" }, h("span", { class: "sp" }),
@@ -240,14 +240,14 @@ function maintenanceTab() {
       { title: "Kết quả", render: (r) => (r.result ? stTag(r.result, L.mresult) : "—") }, { title: "Chi phí", render: (r) => fmtMoney(r.cost) },
       { title: "Bảo dưỡng kế tiếp", render: (r) => (r.next_due_date ? fmtDate(r.next_due_date) : "—") }, { title: "Tài liệu", render: (r) => link(r.attachment_url, "Mở") },
     ],
-    load: async (p) => {
+    load: async (p, limit = 20) => {
       const q = await withEquipmentId(filters);
-      if (!q) return emptyPage(20);
-      const r = await api("/equipment-maintenances", { query: { ...q, page: p, limit: 20 } });
+      if (!q) return emptyPage(limit);
+      const r = await api("/equipment-maintenances", { query: { ...q, page: p, limit } });
       await loadEquipment(r.data.map((x) => x.equipment_id));
       return r;
     },
-    empty: "Chưa có lịch sử bảo dưỡng. Lịch sử chỉ được thêm mới, không sửa hoặc xóa.",
+    name: "Lịch sử bảo dưỡng", empty: "Chưa có lịch sử bảo dưỡng. Lịch sử chỉ được thêm mới, không sửa hoặc xóa.",
   });
   return h("div", {},
     h("div", { class: "row", style: "margin-bottom:12px" }, h("span", { class: "sp" }), can("equipment:write") ? addBtn("+ Ghi bảo dưỡng", add) : null),
@@ -298,14 +298,14 @@ function certificateTab() {
       { title: "File", render: (r) => link(r.file_url, "Mở") },
       { title: "", render: (r) => (can("equipment:write") ? h("div", { class: "row", style: "flex-wrap:nowrap" }, smBtn("Sửa", () => edit(r)), smBtn("Xóa", () => del(r))) : "") },
     ],
-    load: async (p) => {
+    load: async (p, limit = 20) => {
       const q = await withEquipmentId(filters);
-      if (!q) return emptyPage(20);
-      const r = await api("/equipment-certificates", { query: { ...q, page: p, limit: 20 } });
+      if (!q) return emptyPage(limit);
+      const r = await api("/equipment-certificates", { query: { ...q, page: p, limit } });
       await loadEquipment(r.data.map((x) => x.equipment_id));
       return r;
     },
-    empty: "Chưa có giấy kiểm định nào",
+    name: "Giấy kiểm định", empty: "Chưa có giấy kiểm định nào",
   });
   return h("div", {},
     h("div", { class: "row", style: "margin-bottom:12px" }, h("span", { class: "sp" }), can("equipment:write") ? addBtn("+ Thêm giấy kiểm định", add) : null),
@@ -405,8 +405,8 @@ function waterTab() {
       { title: "Tình trạng", render: (r) => stTag(r.status, L.wstatus) },
       { title: "", render: (r) => (can("safety:write") ? h("div", { class: "row", style: "flex-wrap:nowrap" }, smBtn("Sửa", () => edit(r)), smBtn("Xóa", () => del(r))) : "") },
     ],
-    load: (p) => api("/water-sources", { query: { ...filters, page: p, limit: 20 } }),
-    empty: "Chưa có nguồn nước nào",
+    load: (p, limit = 20) => api("/water-sources", { query: { ...filters, page: p, limit } }),
+    name: "Nguồn nước chữa cháy", empty: "Chưa có nguồn nước nào",
   });
   return h("div", {},
     h("div", { class: "row", style: "margin-bottom:12px" }, h("span", { class: "sp" }), can("safety:write") ? addBtn("+ Thêm nguồn nước", add) : null),
@@ -422,10 +422,10 @@ function dueTab() {
       { title: "Mã", render: (r) => h("b", { style: "white-space:nowrap" }, r.code) }, { title: "Tên thiết bị", key: "name" },
       { title: "Loại", render: (r) => r.equipment_type_name || typeName(r.equipment_type_id) }, { title: "Cơ sở", render: (r) => facilityName(r.facility_id) },
       { title: "Vị trí", render: (r) => r.location_description || "—" }, { title: "Hạn bảo dưỡng", render: (r) => fmtDate(r.next_maintenance_date) },
-      { title: "Còn lại", render: (r) => daysText(r.days_left) }, { title: "Trạng thái", render: (r) => stTag(r.state, L.due) },
+      { title: "Còn lại", sort: (r) => r.days_left, render: (r) => daysText(r.days_left) }, { title: "Trạng thái", render: (r) => stTag(r.state, L.due) },
     ],
-    load: (p) => api("/equipment/due-maintenance", { query: { ...filters, page: p, limit: 20 } }),
-    empty: "Không có thiết bị nào quá hạn hoặc sắp tới hạn bảo dưỡng",
+    load: (p, limit = 20) => api("/equipment/due-maintenance", { query: { ...filters, page: p, limit } }),
+    name: "Thiết bị tới hạn bảo dưỡng", empty: "Không có thiết bị nào quá hạn hoặc sắp tới hạn bảo dưỡng",
   });
   return h("div", {},
     filterBar([{ name: "days", label: "Xem trước (ngày)", type: "number", min: 0, value: 30 },

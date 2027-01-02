@@ -13,12 +13,13 @@ export async function fetchAll(path, query = {}) {
   return out;
 }
 
+// .ready: bảng chờ có tên rồi mới sắp xếp / xuất Excel.
 // Gán tên vào 1 thẻ span khi có kết quả: lazyName(cache, id, "Cơ sở #", () => promise)
 function lazyName(cache, id, fallback, load) {
   const el = h("span", {}, fallback);
   if (id == null) return el;
   if (!cache.has(id)) cache.set(id, load().catch(() => null));
-  cache.get(id).then((n) => { if (n) el.textContent = n; });
+  el.ready = cache.get(id).then((n) => { if (n) el.textContent = n; });
   return el;
 }
 

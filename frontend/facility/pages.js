@@ -2,7 +2,7 @@
 import { api, can } from "../shared/js/api.js";
 import { page, go } from "../shared/js/router.js";
 import { h, dataTable, filterBar, field, toast, fmtDate } from "../shared/js/ui.js";
-import { buildXlsx } from "./xlsx.js";
+import { buildXlsx } from "../shared/js/xlsx.js";
 import { RISK, FACILITY_STATUS, DOSSIER_STATUS, DOC_STATUS, OWNER_ROLE, PLAN_TYPE, ACTION, ENTITY, FIELD, pill, optionsOf, yesNo, num, fmtNum,
   fmtDateTime, daysUntil, errMsg, head, kv, tbl, empty, facilityTypes, facilityName, saveBlob } from "./common.js";
 import { currentTarget, hasStoredFile, canOpen, viewFile, downloadFile, openDocumentForm, openUploadVersion, openVersions } from "./documents.js";
@@ -31,14 +31,15 @@ page({
         { title: "Tên cơ sở", key: "name" },
         { title: "Loại hình", render: (r) => typeName[r.facility_type_id] || "—" },
         { title: "Địa chỉ", render: (r) => [r.address, r.ward_code, r.district_code, r.province_code].filter(Boolean).join(", ") || "—" },
-        { title: "Mức nguy cơ", render: (r) => pill("risk", r.risk_level) },
+        { title: "Mức nguy cơ", sort: (r) => ["low", "medium", "high"].indexOf(r.risk_level), render: (r) => pill("risk", r.risk_level) },
         { title: "Trạng thái", render: (r) => pill("facility", r.status) },
       ];
       if (trash()) cols.push({ title: "Đã xóa lúc", render: (r) => fmtDateTime(r.deleted_at) }, { title: "", render: (r) => h("button", { class: "btn sm", type: "button", onclick: run(async () => {
         if (!confirmBox(`Khôi phục "${r.name}" từ thùng rác?`)) return;
         await api(`/facilities/${r.facility_id}/restore`, { method: "POST" }); toast("Đã khôi phục cơ sở"); holder.replaceChildren(buildTable());
       }) }, "Khôi phục") });
-      return dataTable({ columns: cols, load: (p) => api("/facilities", { query: { ...params(), page: p, limit: 20 } }),
+      return dataTable({ columns: cols, excel: false, // trang này có nút xuất riêng, nhiều cột hơn
+        load: (p, limit = 20) => api("/facilities", { query: { ...params(), page: p, limit } }),
         onRow: trash() ? undefined : (r) => go("/facilities/" + r.facility_id), empty: trash() ? "Thùng rác trống" : "Không có cơ sở nào phù hợp" });
     }
     holder.replaceChildren(buildTable());
@@ -248,7 +249,7 @@ page({
         { title: "Mức đầy đủ", render: (r) => `${r.completeness_percent ?? 0}%` },
         { title: "Rà soát gần nhất", render: (r) => fmtDateTime(r.last_reviewed_at) },
       ],
-      load: (p) => api("/dossiers", { query: { ...filters, page: p, limit: 20 } }),
+      load: (p, limit = 20) => api("/dossiers", { query: { ...filters, page: p, limit } }),
       onRow: (r) => go("/dossiers/" + r.dossier_id), empty: "Chưa có hồ sơ nào",
     });
     view.replaceChildren(h("div", { class: "card" }, head("Hồ sơ PCCC của các cơ sở"),
@@ -295,13 +296,14 @@ page({
     }
     function buildTable() {
       return dataTable({
+        name: "Tài liệu PCCC",
         columns: [
           { title: "Tiêu đề", key: "title" }, { title: "Loại", render: (r) => typeName[r.document_type_id] || "—" }, { title: "Số hiệu", key: "document_no" },
           { title: "Ngày cấp", render: (r) => fmtDate(r.issue_date) }, { title: "Hết hạn", render: expiryCell }, { title: "Trạng thái", render: (r) => pill("doc", r.status) },
-          { title: "Bản", render: (r) => (r.file_url ? "v" + r.version : "—") },
+          { title: "Bản", sort: (r) => r.version, render: (r) => (r.file_url ? "v" + r.version : "—") },
           { title: "File", render: (r) => (r.file_name ? h("span", {}, r.file_name, h("br"), h("small", { class: "fac-mut" }, r.file_size ? `${(r.file_size / 1024).toFixed(1)} KB` : "")) : r.file_url ? "Liên kết ngoài" : "Chưa có file") },
           { title: "", render: actions }],
-        load: (p) => api("/documents", { query: { ...filters, dossier_id: id, page: p, limit: 20, sort: "-document_id" } }),
+        load: (p, limit = 20) => api("/documents", { query: { ...filters, dossier_id: id, page: p, limit, sort: "-document_id" } }),
         empty: trash() ? "Thùng rác trống" : "Chưa có tài liệu nào" });
     }
     reload();

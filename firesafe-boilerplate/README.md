@@ -26,6 +26,16 @@ Tạo tài khoản admin đầu tiên: `docker compose exec auth python scripts/
 Bảng CSDL tạo từ `pccc-service-x/db/init/*.sql` khi CSDL được tạo lần đầu. Sửa file SQL thì phải tạo lại:
 `docker compose down -v` (xóa dữ liệu) rồi `up` lại.
 
+CSDL auth đã có dữ liệu thì nâng cấp tuần 9 không cần xóa (chạy lại cũng không sao):
+
+```powershell
+docker compose up -d --build auth
+docker compose exec auth-db psql -U postgres -d pccc_auth -f /docker-entrypoint-initdb.d/03_tuan9.sql
+docker compose restart gateway
+```
+
+Chạy xong, mọi người đăng xuất rồi đăng nhập lại để nhận quyền mới.
+
 ## Code dùng chung: `packages/firesafe_common`
 
 Cài 1 lần (máy cần Python 3.10+):

@@ -10,7 +10,8 @@ frontend/
 │   ├── css/app.css          Giao diện chung
 │   └── js/api.js            Gọi API qua gateway, token, kiểm tra quyền can()
 │       js/router.js         page() khai báo màn hình, go() chuyển trang, menu theo quyền
-│       js/ui.js             h(), dataTable, filterBar, formDialog, badge, toast…
+│       js/ui.js             h(), dataTable (phân trang, sắp xếp, xuất Excel), filterBar, formDialog, badge, toast…
+│       js/xlsx.js          Tạo file .xlsx trên trình duyệt
 │       js/app.js            Khởi động ứng dụng
 │       js/home.js           Trang chủ
 └── incident-gis/            FE incident-gis (pages.js làm mẫu)
@@ -31,7 +32,7 @@ page({
   render(view) {
     const table = dataTable({
       columns: [{ title: "Mã", key: "code" }, { title: "Tên cơ sở", key: "name" }],
-      load: (p) => api("/facilities", { query: { page: p, limit: 20 } }),
+      load: (p, limit = 20) => api("/facilities", { query: { page: p, limit } }),   // phải truyền limit: sắp xếp, xuất Excel tải 100 dòng / lượt
       onRow: (r) => go("/facilities/" + r.facility_id),
     });
     view.replaceChildren(h("div", { class: "card" }, h("h2", {}, "Danh sách cơ sở"), table));

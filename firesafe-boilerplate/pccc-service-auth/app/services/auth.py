@@ -7,7 +7,7 @@ from sqlalchemy import text
 from app.core.config import settings
 from app.core.database import db
 from app.core.security import hash_password, hash_token, new_refresh_token, verify_password
-from app.services import audit
+from app.services import audit, config
 
 BAD_LOGIN = "Sai tên đăng nhập hoặc mật khẩu"
 
@@ -45,11 +45,12 @@ def _login(c, username: str, password: str, meta: dict):
         audit.write(c, "LOGIN_FAILED", user_id=user["user_id"], ip=meta.get("ip"))
         return AppError(423, "LOCKED", "Tài khoản đang bị khóa hoặc ngừng hoạt động")
     if not verify_password(password, user["password_hash"]):
+        cfg = config.get(c)
         expired = user["locked_until"] is not None  # hết hạn khóa thì đếm lại từ đầu
         failed = (0 if expired else user["failed_login_count"]) + 1
         c.execute(text("UPDATE users SET failed_login_count = :f, locked_until = CASE WHEN :f >= :max "
                        "THEN now() + make_interval(mins => :m) END WHERE user_id = :u"),
-                  {"f": failed, "max": settings.max_failed_logins, "m": settings.lock_minutes, "u": user["user_id"]})
+                  {"f": failed, "max": cfg["max_failed_logins"], "m": cfg["lock_minutes"], "u": user["user_id"]})
         audit.write(c, "LOGIN_FAILED", user_id=user["user_id"], ip=meta.get("ip"))
         return AppError.unauthorized(BAD_LOGIN)
     c.execute(text("UPDATE users SET failed_login_count = 0, locked_until = NULL, last_login_at = now() "

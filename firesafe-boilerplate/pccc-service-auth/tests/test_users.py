@@ -54,8 +54,27 @@ def test_gan_va_bo_vai_tro(client):
 def test_gan_vai_tro_chu_co_so_theo_co_so(client):
     u = new(client, "chucoso1").json()["data"]
     r = client.post(f"/api/v1/users/{u['user_id']}/roles", headers=ADMIN, json={
-        "role_code": "FACILITY_OWNER", "scope_type": "FACILITY", "scope_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"})
-    assert r.status_code == 201 and r.json()["data"][0]["scope_type"] == "FACILITY"
+        "role_code": "FACILITY_OWNER", "scope_type": "FACILITY", "scope_id": "12"})
+    assert r.status_code == 201
+    role = r.json()["data"][0]
+    assert (role["scope_type"], role["scope_id"]) == ("FACILITY", "12")
+
+
+def test_pham_vi_vai_tro_phai_hop_le(client):
+    u = new(client, "phamvi1").json()["data"]
+    unit = client.post("/api/v1/units", json={"code": "DV-PV", "name": "Đội 1"}, headers=ADMIN).json()["data"]
+    url = f"/api/v1/users/{u['user_id']}/roles"
+
+    def assign(role, kind=None, sid=None):
+        return client.post(url, headers=ADMIN, json={"role_code": role, "scope_type": kind, "scope_id": sid}).status_code
+    assert assign("FACILITY_OWNER") == 400                          # chủ cơ sở phải có cơ sở
+    assert assign("FACILITY_OWNER", "UNIT", unit["unit_id"]) == 400
+    assert assign("FACILITY_OWNER", "FACILITY", "abc") == 400
+    assert assign("INSPECTOR", "UNIT", NO_ID) == 400                # đơn vị không tồn tại
+    assert assign("INSPECTOR", "UNIT", unit["unit_id"]) == 201
+    assert assign("FACILITY_OWNER", "FACILITY", "1") == 201
+    assert assign("FACILITY_OWNER", "FACILITY", "2") == 201         # một người có thể có nhiều cơ sở
+    assert assign("FACILITY_OWNER", "FACILITY", "2") == 409
 
 
 def test_mo_khoa_tai_khoan(client):

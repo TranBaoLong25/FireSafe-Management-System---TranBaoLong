@@ -1,7 +1,7 @@
 // FE service incident-gis – T7-10 (Trần Bảo Long): tồn tại PCCC, kiến nghị khắc phục, vi phạm, quyết định xử phạt – service incident-gis.
 import { api, can } from "../shared/js/api.js";
 import { page, go } from "../shared/js/router.js";
-import { h, badge, head, kv, dataTable, filterBar, formDialog, fmtDate, fmtDateTime, fmtMoney, label, today, toast, errorText } from "../shared/js/ui.js";
+import { h, badge, head, kv, staticTable, dataTable, filterBar, formDialog, fmtDate, fmtDateTime, fmtMoney, label, today, toast, errorText } from "../shared/js/ui.js";
 import { facilityOptions, facilityName } from "../shared/js/lookup.js";
 
 const G = "Tồn tại – vi phạm – sự cố";
@@ -31,10 +31,10 @@ page({
         { title: "Cơ sở", render: (r) => facilityName(r.facility_id) },
         { title: "Nội dung", key: "description" },
         { title: "Nguồn", render: (r) => (r.source_type === "SELF_INSPECTION" ? "Tự kiểm tra" : "Công an kiểm tra") },
-        { title: "Mức độ", render: (r) => badge(r.severity) },
+        { title: "Mức độ", sort: (r) => SEV.indexOf(r.severity), render: (r) => badge(r.severity) },
         { title: "Trạng thái", render: (r) => badge(r.status) },
       ],
-      load: (p) => api("/findings", { query: { ...filters, page: p, limit: 20 } }),
+      load: (p, limit = 20) => api("/findings", { query: { ...filters, page: p, limit } }),
       onRow: (r) => go("/findings/" + r.finding_id),
     });
     const add = () => formDialog("Ghi nhận tồn tại PCCC", [facilityField(opts),
@@ -105,8 +105,7 @@ function recCard(r, reload) {
   btns.push(h("button", { class: "btn sm", onclick: run(async () => {
     if (hist.childElementCount) return hist.replaceChildren();
     const ex = (await api(`/recommendations/${r.recommendation_id}/extensions`)).data;
-    hist.replaceChildren(ex.length ? h("table", { class: "t" }, h("thead", {}, h("tr", {}, ["Ngày gia hạn", "Hạn cũ", "Hạn mới", "Lý do"].map((t) => h("th", { scope: "col" }, t)))),
-      h("tbody", {}, ex.map((x) => h("tr", {}, h("td", {}, fmtDateTime(x.extended_at)), h("td", {}, fmtDate(x.old_deadline)), h("td", {}, fmtDate(x.new_deadline)), h("td", {}, x.reason)))))
+    hist.replaceChildren(ex.length ? staticTable(["Ngày gia hạn", "Hạn cũ", "Hạn mới", "Lý do"], ex.map((x) => h("tr", {}, h("td", {}, fmtDateTime(x.extended_at)), h("td", {}, fmtDate(x.old_deadline)), h("td", {}, fmtDate(x.new_deadline)), h("td", {}, x.reason))))
       : h("div", { class: "empty" }, "Chưa gia hạn lần nào."));
   }) }, "Lịch sử gia hạn"));
   return h("div", { class: "card", style: "background:#fafbfc" },
@@ -129,7 +128,7 @@ page({
         { title: "Trạng thái", render: (r) => badge(r.status) },
         { title: "Lập lúc", render: (r) => fmtDate(r.created_at) },
       ],
-      load: (p) => api("/recommendations", { query: { ...filters, page: p, limit: 20 } }),
+      load: (p, limit = 20) => api("/recommendations", { query: { ...filters, page: p, limit } }),
       onRow: (r) => go("/findings/" + r.finding_id),
       empty: "Không có kiến nghị nào.",
     });
@@ -150,11 +149,11 @@ page({
         { title: "Mã", render: (r) => h("b", {}, r.code) },
         { title: "Cơ sở", render: (r) => facilityName(r.facility_id) },
         { title: "Loại vi phạm", key: "violation_type" },
-        { title: "Mức độ", render: (r) => badge(r.severity) },
+        { title: "Mức độ", sort: (r) => SEV.indexOf(r.severity), render: (r) => badge(r.severity) },
         { title: "Ngày phát hiện", render: (r) => fmtDate(r.detected_date) },
         { title: "Trạng thái", render: (r) => badge(r.status) },
       ],
-      load: (p) => api("/violations", { query: { ...filters, page: p, limit: 20 } }),
+      load: (p, limit = 20) => api("/violations", { query: { ...filters, page: p, limit } }),
       onRow: (r) => go("/violations/" + r.violation_id),
     });
     const add = () => formDialog("Lập vi phạm", [
@@ -193,10 +192,8 @@ page({
         ["Ngày phát hiện", fmtDate(v.detected_date)], ["Căn cứ pháp lý", v.legal_basis], ["Mô tả", v.description],
         ["Từ tồn tại", v.finding_id ? h("a", { href: "#/findings/" + v.finding_id }, "Xem tồn tại gốc") : null]])),
       pens && h("div", { class: "card" }, head("Quyết định xử phạt", can("penalty:write") ? h("button", { class: "btn pri", onclick: addPen }, "+ Lập quyết định") : null),
-        pens.length ? h("div", { class: "tbox" }, h("table", { class: "t" },
-          h("thead", {}, h("tr", {}, ["Số quyết định", "Ngày", "Hình thức", "Số tiền", "Nộp phạt"].map((t) => h("th", { scope: "col" }, t)))),
-          h("tbody", {}, pens.map((p) => h("tr", {}, h("td", {}, h("b", {}, p.decision_no)), h("td", {}, fmtDate(p.decision_date)),
-            h("td", {}, label(p.penalty_form)), h("td", {}, fmtMoney(p.fine_amount)), h("td", {}, badge(p.payment_status)))))))
+        pens.length ? staticTable(["Số quyết định", "Ngày", "Hình thức", "Số tiền", "Nộp phạt"], pens.map((p) => h("tr", {}, h("td", {}, h("b", {}, p.decision_no)), h("td", {}, fmtDate(p.decision_date)),
+            h("td", {}, label(p.penalty_form)), h("td", {}, fmtMoney(p.fine_amount)), h("td", {}, badge(p.payment_status)))))
           : h("div", { class: "empty" }, "Chưa có quyết định xử phạt.")));
   },
 });

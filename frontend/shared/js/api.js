@@ -42,7 +42,7 @@ async function refreshTokens() {
   return refreshing;
 }
 
-export async function api(path, { method = "GET", body, query } = {}, retried = false) {
+export async function api(path, { method = "GET", body, query } = {}, retried = false, waits = 0) {
   const q = query ? Object.entries(query).filter(([, v]) => v !== "" && v != null) : [];
   const url = BASE + path + (q.length ? "?" + new URLSearchParams(q) : "");
   const headers = {};
@@ -53,6 +53,10 @@ export async function api(path, { method = "GET", body, query } = {}, retried = 
   if (res.status === 401 && session.refresh && !retried && !path.startsWith("/auth/")) {
     if (await refreshTokens()) return api(path, { method, body, query }, true);
     toLogin("Phiên đăng nhập đã hết hạn");
+  }
+  if (res.status === 429 && waits < 5) { // gateway giới hạn số lượt gọi mỗi giây: chờ rồi gọi lại
+    await new Promise((ok) => setTimeout(ok, 500 + Math.random() * 1000));
+    return api(path, { method, body, query }, retried, waits + 1);
   }
   if (res.status === 204) return null;
   const data = await res.json().catch(() => null);
@@ -77,11 +81,17 @@ export async function logout(reason) {
   toLogin(reason);
 }
 
-// Tự đăng xuất khi không thao tác quá IDLE_MINUTES (UC01: thời gian hết phiên)
-const IDLE_MINUTES = 30;
+// Tự đăng xuất khi không thao tác quá số phút Admin đặt ở màn hình Cấu hình hệ thống (T9-06).
+// Mỗi phút đọc lại cấu hình nên các máy đang mở cũng nhận giá trị mới, không phải đăng nhập lại.
 export function watchIdle() {
-  let t;
-  const reset = () => { clearTimeout(t); t = setTimeout(() => logout("Hết phiên do không thao tác " + IDLE_MINUTES + " phút"), IDLE_MINUTES * 60000); };
-  ["click", "keydown", "mousemove", "scroll"].forEach((e) => addEventListener(e, reset, { passive: true }));
-  reset();
+  let minutes = 30, last = Date.now(); // 30: dùng tạm khi chưa đọc được cấu hình
+  const load = () => api("/system-config").then((r) => { minutes = r.data.idle_minutes; }).catch(() => {});
+  ["click", "keydown", "mousemove", "scroll"].forEach((e) => addEventListener(e, () => { last = Date.now(); }, { passive: true }));
+  load();
+  setInterval(load, 60000);
+  const timer = setInterval(() => {
+    if (Date.now() - last < minutes * 60000) return;
+    clearInterval(timer);
+    logout(`Hết phiên do không thao tác ${minutes} phút`);
+  }, 5000);
 }

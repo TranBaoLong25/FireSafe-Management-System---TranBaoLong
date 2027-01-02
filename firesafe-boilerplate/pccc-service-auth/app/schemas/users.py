@@ -23,4 +23,4 @@ class UserCreate(UserBase):
 class AssignRole(BaseModel):
     role_code: str = Field(min_length=1)
     scope_type: Optional[Literal["UNIT", "FACILITY"]] = None
-    scope_id: Optional[UUID] = None
+    scope_id: Optional[str] = Field(None, max_length=50)  # UNIT: UUID của đơn vị; FACILITY: mã số bên service facility
